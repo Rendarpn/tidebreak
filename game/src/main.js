@@ -100,7 +100,7 @@
 
   var scene, diver, diverTex = '', diverShadow, shark, sharkTex = '', items = [], rings = [], arrows = [], bubblesFx = [], props = [];
   var hud = {}, buildPanel = null, promptTxt = null, toastTxt = null, transTxt = null, grain = null;
-  var keys, cursors, safeZone, escapeLine, radar, flashCone, flashlight, vign, titleUI = null, titleOverlay = null, endUI = null, endOverlay = null;
+  var keys, cursors, safeZone, escapeLine, radar, flashCone, flashlight, grip, vign, titleUI = null, titleOverlay = null, endUI = null, endOverlay = null;
   var vel = { x: 0, y: 0 };
   var diverHome = { x: 640, y: 360 };
   var trapLabel = null;
@@ -586,6 +586,7 @@
     if (buildPanel) { buildPanel.destroy(); buildPanel = null; }
     if (flashCone) { flashCone.destroy(); flashCone = null; }
     if (flashlight) { flashlight.destroy(); flashlight = null; }
+    if (grip) { grip.destroy(); grip = null; }
     if (radar) { radar.destroy(); radar = null; }
     var endOverlayG = scene.add.graphics().setDepth(30);
     endOverlayG.fillStyle(win ? 0x03281a : 0x28060a, 0.72); endOverlayG.fillRect(0, 0, W, H);
@@ -618,6 +619,7 @@
     if (escapeLine) { escapeLine.destroy(); escapeLine = null; }
     if (flashCone) { flashCone.destroy(); flashCone = null; }
     if (flashlight) { flashlight.destroy(); flashlight = null; }
+    if (grip) { grip.destroy(); grip = null; }
     if (radar) { radar.destroy(); radar = null; }
     if (buildPanel) { buildPanel.destroy(); buildPanel = null; }
     if (titleUI) { titleUI.destroy(); titleUI = null; }
@@ -792,6 +794,12 @@
     flashCone = scene.add.graphics().setDepth(8);
     // the flashlight itself, held in the diver's outstretched hand (depth 11)
     flashlight = scene.add.graphics().setDepth(11);
+    // v5: the gripping fist OVER the torch (depth 12) — a closed glove fist
+    // wrapped around the torch body, fingers curled over its top edge, thumb
+    // under, yellow wrist cuff at the rear. Covers the sprite's open hands
+    // (v4: torch floated between two splayed open hands) so the torch is
+    // visibly HELD, like the kit (both hands on the torch).
+    grip = scene.add.graphics().setDepth(12);
     // shark (blue-grey, glowing orange eye — KEPT as-is per Rendi) — starts
     // far right so the beam spans the gap to the diver, like the kit
     shark = scene.add.image(1010, 370, 'shark-open').setDepth(9).setDisplaySize(460, 230);
@@ -1050,6 +1058,63 @@
         flashlight.lineBetween(hx + aux * 24 + apx * 8, hy + auy * 24 + apy * 8, hx + aux * 24 - apx * 8, hy + auy * 24 - apy * 8);
         flashlight.fillStyle(0xfff6c8, 0.35); flashlight.fillCircle(tx, ty, 14); // lens glow
         flashlight.fillStyle(0xfffbe0, 1); flashlight.fillCircle(tx, ty, 7); // bright lens
+      }
+      if (grip) {
+        // v5 GRIP: closed glove fist wrapped around the torch body, drawn
+        // OVER the torch (depth 12) in the torch's own frame (u = torch
+        // axis, p = perpendicular). Palm capsule covers the rear half of
+        // the torch + the sprite's open-hand fingers; 4 finger curls sit on
+        // the torch's top edge, thumb underneath, yellow cuff at the wrist.
+        // Lens + front of the torch stay exposed, cone untouched.
+        grip.clear();
+        var mx = hx + aux * 4, my = hy + auy * 4; // fist centre, rear half
+        var GLOVE = 0x24333e, RIM = 0x0e1418, CUFF = 0xd8a018;
+        var i, kx, ky;
+        // palm capsule: dark rim first, glove on top (slightly smaller than
+        // v5a so the yellow torch body still shows in front of the fist)
+        for (i = -2; i <= 2; i++) {
+          kx = mx + aux * i * 6; ky = my + auy * i * 6;
+          grip.fillStyle(RIM, 1); grip.fillCircle(kx, ky, 15);
+        }
+        for (i = -2; i <= 2; i++) {
+          kx = mx + aux * i * 6; ky = my + auy * i * 6;
+          grip.fillStyle(GLOVE, 1); grip.fillCircle(kx, ky, 13);
+        }
+        // second-hand fingers curled over the far side (-p): covers the
+        // sprite upper hand's splayed fingertips that peeked above the fist
+        [-8, 0].forEach(function (k) {
+          var sx0 = mx + aux * k - apx * 14, sy0 = my + auy * k - apy * 14;
+          grip.fillStyle(RIM, 1); grip.fillCircle(sx0, sy0, 8);
+          grip.fillStyle(GLOVE, 1); grip.fillCircle(sx0, sy0, 7);
+        });
+        // yellow wrist cuff at the rear (matches the sprite's cuffs)
+        var cx0 = mx - aux * 15, cy0 = my - auy * 15;
+        grip.lineStyle(15, RIM, 1);
+        grip.lineBetween(cx0 + apx * 9, cy0 + apy * 9, cx0 - apx * 9, cy0 - apy * 9);
+        grip.lineStyle(11, CUFF, 1);
+        grip.lineBetween(cx0 + apx * 9, cy0 + apy * 9, cx0 - apx * 9, cy0 - apy * 9);
+        // 4 finger curls over the torch's top edge (+p side)
+        [-13, -5, 3, 11].forEach(function (k) {
+          var fx0 = mx + aux * k + apx * 13, fy0 = my + auy * k + apy * 13;
+          grip.fillStyle(RIM, 1); grip.fillCircle(fx0, fy0, 7.5);
+          grip.fillStyle(GLOVE, 1); grip.fillCircle(fx0, fy0, 6.5);
+        });
+        // finger separator grooves
+        grip.lineStyle(1.5, RIM, 0.9);
+        [-9, -1, 7].forEach(function (k) {
+          var gx0 = mx + aux * k + apx * 8, gy0 = my + auy * k + apy * 8;
+          var gx1 = mx + aux * k + apx * 17, gy1 = my + auy * k + apy * 17;
+          grip.lineBetween(gx0, gy0, gx1, gy1);
+        });
+        // thumb curled under the torch (-p side, toward the lens)
+        var thx = mx + aux * 8 - apx * 13, thy = my + auy * 8 - apy * 13;
+        grip.fillStyle(RIM, 1); grip.fillCircle(thx, thy, 8);
+        grip.fillStyle(GLOVE, 1); grip.fillCircle(thx, thy, 7);
+        // knuckle highlight so the fist reads as a hand, not a blob
+        grip.fillStyle(0x3d5261, 1);
+        [-13, -5, 3, 11].forEach(function (k) {
+          grip.fillCircle(mx + aux * k + apx * 11, my + auy * k + apy * 11, 2.5);
+        });
       }
       if (flashCone) {
         // wide, volumetric beam: soft outer wash + main beam + hot core,
