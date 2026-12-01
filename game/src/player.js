@@ -8,7 +8,7 @@ function startGame(mode) {
   G.o2 = M.o2; G.health = M.health; G.transitioning = false;
   if (mode === 'gather') G.seaweed = 0; // quest counts 0 -> 12 with exactly 12 tufts
   G.buildOpen = (mode === 'build');
-  if (mode === 'build') { G.buildSel = 0; G.o2Tank = false; G.repel = false; }
+  if (mode === 'build') { G.buildSel = 0; G.o2Tank = false; G.repel = false; G.score = 0; G.jellyCd = 0; }
   G.currentGot = 0; G.riding = false; G.safe = false; G.biteCd = 0;
   vel.x = 0; vel.y = 0;
   scene.add.image(640, 360, M.bg).setDepth(0).setDisplaySize(W, H);

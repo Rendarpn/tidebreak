@@ -35,6 +35,7 @@ function collect(it) {
   if (entry) { entry.active = false; entry.sprite.destroy(); if (entry.ring) entry.ring.destroy(); if (entry.label) entry.label.destroy(); }
   else if (it.sprite && it.sprite.active) { it.sprite.destroy(); }
   sfx('pick');
+  addScore(10); // v16: +10 per item collected (any kind)
   if (it.kind === 'seaweed') { G.seaweed++; G.food = Math.min(30, G.food + 1); toast('+1 Seaweed collected!  (' + G.seaweed + '/12)'); }
   else if (it.kind === 'crab') { G.crab++; G.food = Math.min(30, G.food + 3); toast('+1 Crab! +3 FOOD'); }
   else if (it.kind === 'rock') { G.rock++; toast('+1 Rock  (' + G.rock + '/6)'); refreshBuildPanel(); }
@@ -56,20 +57,23 @@ function completeObjective() {
 function checkObjective(force) {
   if (G.transitioning) return;
   if (G.mode === 'build' && G.shelter >= 3) {
+    addScore(25); // v16: +25 surviving the build scene
     G.transitioning = true;
     scene.time.delayedCall(1200, function () { nextMode(); }); return;
   }
   if (G.mode === 'gather' && G.seaweed >= 12) {
+    addScore(25); // v16: +25 surviving the gather scene
     toast('QUEST COMPLETE: SEAWEED 12/12!'); sfx('win');
     G.transitioning = true;
     scene.time.delayedCall(force ? 100 : 1200, function () { nextMode(); }); return;
   }
   if (G.mode === 'current' && G.currentGot >= 3) {
+    addScore(25); // v16: +25 surviving the current scene
     toast('CURRENT RIDDEN! 3/3 items'); sfx('win');
     G.transitioning = true;
     scene.time.delayedCall(force ? 100 : 1200, function () { nextMode(); }); return;
   }
-  if (G.mode === 'night' && G.safe) { showEnd(true); return; }
+  if (G.mode === 'night' && G.safe) { addScore(25); showEnd(true); return; } // v16: +25 surviving the night
 }
 
 function nextMode() {

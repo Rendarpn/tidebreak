@@ -23,6 +23,9 @@ function buildHUD() {
   T.hp = reg('gather', makeText(1100, 176, 'HEALTH 92%', 20, '#9dffb0'));
   T.quest = reg('gather', makeText(1030, 220, '\u2605 QUEST: SEAWEED 0/12', 15, '#ffe27a'));
   T.next = reg('gather', makeText(1030, 244, 'NEXT: RIDE THE CURRENT \u2192', 14, '#cfeeff'));
+  // v16: SCORE + RANK chip (below the quest column, clear of HUD panels)
+  T.score = reg('gather', makeText(1030, 336, 'SCORE 0', 20, '#ffe27a'));
+  T.rank = reg('gather', makeText(1030, 360, 'RANK: NOVICE', 15, '#ffffff'));
   reg('gather', makeText(1030, 292, 'GATHER \u2192 RIDE \u2192 SURVIVE', 15, '#ffe27a'));
   reg('gather', makeText(640, 696, '[TAB] INVENTORY   [E] COLLECT   [Q] CRAFT', 13, '#bfe3ef', 'center').setOrigin(0.5, 0));
   makeHotbar('gather', 60, 620, [
@@ -49,6 +52,9 @@ function buildHUD() {
   N.sharkChip = reg('night', makeText(706, 238, 'SHARK\nNEARBY\n12M', 20, '#ffffff', 'center').setOrigin(0.5, 0));
   N.dist = reg('night', makeText(500, 480, 'DIST: 12m', 20, '#ffffff', 'center').setOrigin(0.5, 0));
   reg('night', makeText(16, 696, 'SURVIVAL MODE  |  NIGHT DIVE  |  v0.9.2', 14, '#bfe3ef'));
+  // v16: SCORE + RANK chip (top, between the O2 panel and the DAY panel)
+  N.score = reg('night', makeText(408, 20, 'SCORE 0', 20, '#ffe27a'));
+  N.rank = reg('night', makeText(408, 44, 'RANK: NOVICE', 13, '#ffffff'));
   // radar dots are scene objects (created in setupNight); label here
   reg('night', makeText(1150, 690, 'YOU \u2022 SHARK', 13, '#ffffff', 'center').setOrigin(0.5, 0));
 
@@ -61,6 +67,9 @@ function buildHUD() {
   B.hp = reg('build', makeText(470, 76, 'HEALTH 90%', 20, '#9dffb0'));
   B.food = reg('build', makeText(470, 106, 'FOOD 12/30', 20, '#ffe9b0'));
   reg('build', makeText(1030, 24, '12:34 \u2014 DAY 3', 20, '#ffffff'));
+  // v16: SCORE + RANK chip (top, between the title panel and the clock)
+  B.score = reg('build', makeText(856, 20, 'SCORE 0', 20, '#ffe27a'));
+  B.rank = reg('build', makeText(856, 44, 'RANK: NOVICE', 13, '#ffffff'));
   // v15: big red threat banner (replaces the small v13 chip) — centre of
   // the open water, clear of the health/food panel above (ends y148),
   // the dome below (top ~308), the shark patrol (left edge >= 852) and
@@ -112,6 +121,9 @@ function buildHUD() {
   C.ride = reg('current', makeText(430, 232, 'RIDE THE CURRENT \u2192', 20, '#ffffff', 'center').setOrigin(0.5, 0));
   C.hunger = reg('current', makeText(940, 628, 'HUNGER 60%', 16, '#ffe9b0'));
   C.temp = reg('current', makeText(940, 652, 'TEMP: 9\u00B0C', 16, '#cfeeff'));
+  // v16: SCORE + RANK chip (top, between the O2 panel and the DAY panel)
+  C.score = reg('current', makeText(340, 20, 'SCORE 0', 20, '#ffe27a'));
+  C.rank = reg('current', makeText(340, 44, 'RANK: NOVICE', 13, '#ffffff'));
   reg('current', makeText(40, 528, 'You', 16, '#ffffff'));
   reg('current', makeText(40, 692, 'EXIT \u2192 120m', 16, '#ffe27a'));
   C.mapDot = reg('current', scene.add.graphics().setDepth(41).setScrollFactor(0));
@@ -225,6 +237,7 @@ function drawHUD() {
     panel(g, 1094, 170, 170, 36, 0x06283a, 0.85, 0x2a6a86);
     panel(g, 1020, 214, 244, 64, 0x0a2a10, 0.85, 0xffd76a);
     panel(g, 1020, 286, 244, 30, 0x06283a, 0.85, 0x2a6a86);
+    panel(g, 1020, 330, 244, 54, 0x06283a, 0.85, 0xffd76a); // v16: score chip
     T.o2pct.setText(fmt(G.o2) + '%');
     T.o2pct.setColor(G.o2 > 20 ? '#ffffff' : '#ff5040');
     T.depth.setText('DEPTH ' + Math.round(G.depth) + 'm');
@@ -235,6 +248,8 @@ function drawHUD() {
     T.hp.setText('HEALTH ' + fmt(G.health) + '%');
     T.quest.setText('\u2605 QUEST: SEAWEED ' + G.seaweed + '/12');
     T.next.setText('NEXT: RIDE THE CURRENT \u2192');
+    T.score.setText('SCORE ' + G.score); // v16
+    T.rank.setText('RANK: ' + rankFor(G.score)); // v16
     drawHotbar('gather');
   }
 
@@ -242,6 +257,7 @@ function drawHUD() {
     panel(g, 16, 14, 380, 170, 0x0a0f1e, 0.9, 0x3a5a7a);
     bar(g, 40, 62, 250, 18, G.o2 / 100, 0xff3020);
     panel(g, 560, 14, 160, 40, 0x06283a, 0.85, 0x2a6a86);
+    panel(g, 398, 14, 162, 54, 0x0a0f1e, 0.9, 0xffd76a); // v16: score chip
     panel(g, 560, 60, 300, 110, 0x0a0f1e, 0.9, 0x3a5a7a);
     panel(g, 980, 14, 284, 56, 0x0a0f1e, 0.9, 0x3a5a7a);
     bar(g, 1080, 30, 110, 14, G.health / 100, 0x37e05a);
@@ -260,10 +276,13 @@ function drawHUD() {
     T.hp.setText(fmt(G.health) + '%');
     T.sharkChip.setText('SHARK\nNEARBY\n' + fmt(G.sharkDist) + 'M');
     T.dist.setText('DIST: ' + fmt(G.sharkDist) + 'm');
+    T.score.setText('SCORE ' + G.score); // v16
+    T.rank.setText('RANK: ' + rankFor(G.score)); // v16
   }
 
   if (G.mode === 'build') {
     panel(g, 440, 14, 400, 40, 0x06283a, 0.9, 0xffd76a);
+    panel(g, 846, 14, 160, 54, 0x06283a, 0.85, 0xffd76a); // v16: score chip
     panel(g, 16, 14, 300, 140, 0x06283a, 0.85, 0x2a6a86);
     bar(g, 40, 62, 200, 20, G.o2 / 100, G.o2 > 40 ? 0x2ee6c8 : 0xffb020);
     panel(g, 440, 64, 300, 84, 0x06283a, 0.85, 0x2a6a86);
@@ -314,11 +333,14 @@ function drawHUD() {
     T.metalLab.setText('METAL \u00D7' + G.metal + (G.metal >= 4 ? ' \u2713' : ''));
     T.ropeLab.setText('ROPE \u00D7' + G.rope + (G.rope >= 2 ? ' \u2713' : ''));
     T.trapLab.setText('TRAP: ' + G.trapFish + ' FISH \u2713');
+    T.score.setText('SCORE ' + G.score); // v16
+    T.rank.setText('RANK: ' + rankFor(G.score)); // v16
     drawHotbar('build');
   }
 
   if (G.mode === 'current') {
     panel(g, 16, 14, 300, 110, 0x06283a, 0.85, 0x2a6a86);
+    panel(g, 330, 14, 170, 54, 0x06283a, 0.85, 0xffd76a); // v16: score chip
     bar(g, 96, 26, 150, 14, G.o2 / 100, G.o2 > 40 ? 0x2ee6c8 : 0xffb020);
     bar(g, 96, 60, 150, 14, G.health / 100, 0x37e05a);
     panel(g, 520, 14, 240, 40, 0x06283a, 0.85, 0x2a6a86);
@@ -364,6 +386,8 @@ function drawHUD() {
     T.items.setText(G.currentGot + '/3 ITEMS IN CURRENT \u2192');
     T.hunger.setText('HUNGER ' + fmt(G.hunger) + '%');
     T.temp.setText('TEMP: ' + M.temp + '\u00B0C');
+    T.score.setText('SCORE ' + G.score); // v16
+    T.rank.setText('RANK: ' + rankFor(G.score)); // v16
     drawHotbar('current');
   }
 }
@@ -408,6 +432,7 @@ function showEnd(win) {
   var t2 = scene.add.text(640, 250, sub, { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '20px', color: '#eafcff', align: 'center' }).setOrigin(0.5);
   var stats = 'SEAWEED ' + G.seaweed + '/12    FISH ' + G.fish + '    CRAB ' + G.crab +
     '    SHELTER ' + G.shelter + '/3    FOOD ' + G.food + '/30\n' +
+    'SCORE ' + G.score + '  \u2014  RANK: ' + rankFor(G.score) + '\n' +
     'TIME DIVED ' + fmt(G.playSecs) + 's    OXYGEN LEFT ' + fmt(G.o2) + '%    HEALTH ' + fmt(G.health) + '%';
   var t3 = scene.add.text(640, 340, stats, { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '24px', fontStyle: 'bold', color: '#ffe27a', align: 'center', stroke: '#03263a', strokeThickness: 4 }).setOrigin(0.5);
   var t4 = scene.add.text(640, 470, 'PRESS R OR CLICK TO DIVE AGAIN', { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '26px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);

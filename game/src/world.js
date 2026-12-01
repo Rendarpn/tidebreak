@@ -83,6 +83,8 @@ function clearSceneObjects() {
   props.forEach(function (pr) { pr.destroy(); }); props = [];
   trapLabel = null;
   plankton = [];
+  jellies = []; // images themselves are in props, destroyed above
+  if (jellyWarn) { jellyWarn.destroy(); jellyWarn = null; }
   diverTex = ''; sharkTex = '';
 }
 

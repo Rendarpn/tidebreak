@@ -72,6 +72,28 @@ function update(time, delta) {
   if (G.o2 <= 0) { G.health = clamp(G.health - 2.5 * dt, 0, 100); if (G.health <= 0) { showEnd(false); return; } }
   if (G.hunger <= 0) G.health = clamp(G.health - 0.8 * dt, 0, 100);
   if (G.health <= 0) { showEnd(false); return; }
+  // v16: JELLYFISH STING (gather only) — -5 HP per touch, 1 s cooldown,
+  // sting radius 55 px; warning + flashing jelly inside 190 px. The
+  // diver can always steer clear: jellies sit >140 px from every tuft.
+  if (G.mode === 'gather' && jellies.length) {
+    G.jellyCd = Math.max(0, G.jellyCd - dt);
+    var jd = 1e9, nj = null;
+    jellies.forEach(function (j) { var d = dist(diver.x, diver.y, j.x, j.y); if (d < jd) { jd = d; nj = j; } });
+    if (nj) {
+      if (jd < 190) {
+        nj.setAlpha(0.55 + 0.45 * Math.abs(Math.sin(time / 120)));
+        if (jellyWarn) { jellyWarn.setVisible(true); jellyWarn.setPosition(clamp(diver.x, 130, 1150), diver.y - 95); }
+      } else {
+        nj.setAlpha(0.9);
+        if (jellyWarn) jellyWarn.setVisible(false);
+      }
+      if (jd < 55 && G.jellyCd <= 0) {
+        G.jellyCd = 1.0; G.health = clamp(G.health - 5, 0, 100);
+        sfx('hurt'); toast('JELLYFISH STING! -5 HEALTH \u2014 KEEP YOUR DISTANCE!');
+        scene.cameras.main.shake(150, 0.008);
+      }
+    }
+  } else if (jellyWarn) jellyWarn.setVisible(false);
   // trap fishes over time
   if (G.mode === 'build') {
     G.trapTimer += dt;
@@ -137,36 +159,43 @@ function update(time, delta) {
       // (unchanged) give the dense gold texture; beam direction and
       // length are exactly as v10 (lens -> shark's nose).
       flashCone.clear();
-      var CN = 70, ci, ct, cx, cy, cr, ca, cu, fall;
+      var CN = 70, ci, ct, cx, cy, cr, ca, fall;
+      // v16 cone falloff: the beam DIES at ~72% of its length, well short
+      // of the shark's nose (v11 stayed bright to 70% and only reached 0
+      // AT the nose, so the bright tip piled onto the nose and blurred
+      // its line). Full strength to 45%, smoothstep fade to zero at 72%.
+      var coneFall = function (ct) {
+        if (ct <= 0.45) return 1;
+        var u = (ct - 0.45) / 0.27;
+        if (u >= 1) return 0;
+        return 1 - u * u * (3 - 2 * u);
+      };
       for (ci = 0; ci < CN; ci++) {
         ct = ci / (CN - 1);
         cx = tx + aux * beamLen * ct; cy = ty + auy * beamLen * ct;
         // gentle radius wobble so the beam's silhouette is never a
         // perfectly straight line (the kit's edge is ragged gold dust)
         cr = (10 + 185 * Math.pow(ct, 1.15)) * (1 + 0.06 * Math.sin(ci * 2.7) + 0.04 * Math.sin(ci * 5.3));
-        // full strength until 70% of the beam (the kit's cone stays
-        // bright gold almost to the shark's head), then a smoothstep
-        // falloff to zero at the nose — bright, then gone, no edge.
-        fall = 1;
-        if (ct > 0.7) { cu = (ct - 0.7) / 0.3; fall = 1 - cu * cu * (3 - 2 * cu); }
+        fall = coneFall(ct);
         ca = 0.055 * fall;
         flashCone.fillStyle(0xffd76a, ca * 0.55);
         flashCone.fillCircle(cx, cy, cr * 1.3);
         flashCone.fillStyle(0xffe9a0, ca);
         flashCone.fillCircle(cx, cy, cr);
       }
-      // v11: soft gold wash over the shark's HEAD (the kit's brightest
-      // area) — the beam lights the head now that the cone sits above
-      // the shark. Low alpha, so the glowing orange eye still burns
-      // through it.
+      // v16: the head wash shrinks with the beam — smaller (r60/40) and
+      // fainter, so its edge stops ~30 px short of the nose (was r115/70,
+      // reaching past the nose). The glowing orange eye is untouched.
       var headX = shark.x + (shark.flipX ? 140 : -140), headY = shark.y - 10;
-      flashCone.fillStyle(0xffd76a, 0.05); flashCone.fillCircle(headX, headY, 115);
-      flashCone.fillStyle(0xffe9a0, 0.07); flashCone.fillCircle(headX, headY, 70);
+      flashCone.fillStyle(0xffd76a, 0.03); flashCone.fillCircle(headX, headY, 60);
+      flashCone.fillStyle(0xffe9a0, 0.04); flashCone.fillCircle(headX, headY, 40);
       flashCone.fillStyle(0xfff6c8, 0.9); flashCone.fillCircle(tx, ty, 10);
       // dense plankton motes, placed inside the beam from their t/s fractions
-      flashCone.fillStyle(0xffdf6e, 0.95);
+      // v16: each mote fades on the same curve as the beam, so no bright
+      // motes survive past 72% to speckle the shark's nose (was flat 0.95).
       plankton.forEach(function (pt) {
         var pd = pt.t * beamLen, pw = 140 * pt.t * pt.s;
+        flashCone.fillStyle(0xffdf6e, 0.95 * coneFall(pt.t));
         flashCone.fillCircle(tx + aux * pd + apx * pw, ty + auy * pd + apy * pw, pt.r);
       });
     }

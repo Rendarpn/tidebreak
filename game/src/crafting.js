@@ -45,8 +45,10 @@ function buildSelected() {
   if (isBuilt(it.key)) { toast(it.name + ' already built'); return false; }
   if (!canAfford(it)) { toast('Need ' + missingStr(it) + ' for ' + it.name); return false; }
   it.cost.forEach(function (c) { G[c[0]] -= c[1]; });
+  addScore(50); // v16: +50 per build finished (any of the 3 items)
   if (it.key === 'shelter') {
     G.shelter = 3;
+    addScore(25); // v16: +25 surviving the build scene (this branch transitions directly)
     G.o2 = Math.min(100, G.o2 + 25);
     sfx('build');
     toast('AIR SHELTER COMPLETE! +25% OXYGEN \u2014 air pocket restored');

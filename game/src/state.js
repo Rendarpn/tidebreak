@@ -24,7 +24,8 @@ var G = {
   depth: -18, speed: 0, sharkDist: 12, time: '12:34',
   elapsed: 0, playSecs: 0, muted: false, startedAt: 0,
   msg: '', msgT: 0, buildOpen: true, riding: false, safe: false,
-  trapTimer: 0, biteCd: 0, shakeT: 0, transitioning: false
+  trapTimer: 0, biteCd: 0, shakeT: 0, transitioning: false,
+  score: 0, jellyCd: 0
 };
 
 var MODES = {
@@ -61,3 +62,19 @@ var diverHome = { x: 640, y: 360 };
 var trapLabel = null;
 
 var plankton = []; // fixed gold motes inside the night flashlight cone
+
+var jellies = []; // v16: gather-scene jellyfish (real threat, not decor)
+var jellyWarn = null; // v16: "JELLYFISH — AVOID!" warning text (gather)
+
+// v16 SCORE + RANK: +10 per item collected, +50 per build finished,
+// +25 per scene survived. Rank bands: 0-99 NOVICE, 100-249 DIVER,
+// 250-499 EXPERT DIVER, 500+ MASTER DIVER. Display + logic only —
+// no win/lose, O2, health, food or drain mechanic is touched.
+function rankFor(s) {
+  if (s >= 500) return 'MASTER DIVER';
+  if (s >= 250) return 'EXPERT DIVER';
+  if (s >= 100) return 'DIVER';
+  return 'NOVICE';
+}
+
+function addScore(n) { G.score += n; }
