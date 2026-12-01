@@ -380,9 +380,11 @@
     var playing = !!mode;
     promptTxt.setVisible(playing);
     toastTxt.setVisible(playing);
-    // toast sits clear of the current-scene mini-map (bottom-left) and of the
-    // taller hotbar (panel top y=610)
-    toastTxt.setPosition(mode === 'current' ? 300 : 24, 588);
+    // v11: in night the toast used to sit at (24, 588), ON TOP of the
+    // SAFE ZONE circle (centre 150,600 r82). It now sits centred at the
+    // bottom (640, 662) — clear of the zone, the radar and the footer.
+    if (mode === 'night') { toastTxt.setPosition(640, 662).setOrigin(0.5, 0); }
+    else { toastTxt.setOrigin(0, 0); toastTxt.setPosition(mode === 'current' ? 300 : 24, 588); }
   }
 
   function drawHotbar(mode) {
@@ -794,10 +796,12 @@
     // soft upper-left highlight so the disc is bright but not flat white
     mg.fillStyle(0xffffff, 0.28); mg.fillCircle(434, 52, 16);
     props.push(mg);
-    // flashlight cone from the diver's hand (depth 8: UNDER the shark, so
-    // the beam can never wash over / hide the shark's body — it ends at
-    // its nose, like the kit)
-    flashCone = scene.add.graphics().setDepth(8);
+    // v11: cone depth 9.5 — ABOVE the shark (depth 9), BELOW the diver (10).
+    // v6 kept the cone under the shark so it could never wash over the body,
+    // but the kit's brightest area is the shark's HEAD lit by the beam, and
+    // the beam ends at the nose, so only the head is ever under it. The
+    // glowing orange eye still reads through the low-alpha gold.
+    flashCone = scene.add.graphics().setDepth(9.5);
     // v9: NO code-drawn torch or grip in the night scene any more — both are
     // painted into the diver-night sprite (hands + torch as one, like the kit).
     // The graphics objects stay (cleared every frame) so the teardown code
@@ -1072,36 +1076,40 @@
       if (flashlight) { flashlight.clear(); } // v9: torch is in the sprite — nothing drawn in code
       if (grip) { grip.clear(); } // v9: grip is in the sprite — nothing drawn in code
       if (flashCone) {
-        // v7 cone, like the kit: WIDE, VOLUMETRIC, DENSE gold, soft diffuse
-        // edges, bright golden — no hard triangle outline. Extra low-alpha
-        // outer wash + brighter cores, and the far end dissolves into a
-        // stack of soft discs (plus discs at the far corners) instead of a
-        // straight edge. Beam still starts at the lens (tx, ty) and ends
-        // at the shark's nose — the shark stays OUTSIDE the cone, lit
-        // from the side (cone depth 8 < shark depth 9), as in v6.
+        // v11 cone, like the kit: NO triangles at all. The v7 stack of
+        // layered triangles still showed a straight far edge + visible
+        // layer seams at full zoom. Now the beam is a chain of ~70 soft
+        // discs whose radius grows and whose alpha falls to ~0 at the far
+        // end, so it dissolves into gold dust — a cloud, not a wedge.
+        // Bright near the lens, gone at the nose. 1000 plankton motes
+        // (unchanged) give the dense gold texture; beam direction and
+        // length are exactly as v10 (lens -> shark's nose).
         flashCone.clear();
-        var coneTri = function (color, alpha, len, half) {
-          var exx = tx + aux * len, eyy = ty + auy * len;
-          flashCone.fillStyle(color, alpha);
-          flashCone.fillTriangle(tx, ty, exx + apx * half, eyy + apy * half, exx - apx * half, eyy - apy * half);
-        };
-        coneTri(0xffd76a, 0.03, beamLen, 235); // faintest outer wash
-        coneTri(0xffd76a, 0.06, beamLen, 205); // outer wash, barely there
-        coneTri(0xffd76a, 0.14, beamLen, 175);
-        coneTri(0xffd76a, 0.26, beamLen, 150);
-        coneTri(0xffe9a0, 0.36, beamLen * 0.85, 100);
-        coneTri(0xfff3c0, 0.38, beamLen * 0.62, 50);
-        var farX = tx + aux * beamLen, farY = ty + auy * beamLen;
-        // soft far cap: stacked discs fading out past the triangle's end,
-        // so the beam dissolves instead of ending on a straight line
-        flashCone.fillStyle(0xffe9a0, 0.05); flashCone.fillCircle(farX + aux * 12, farY + auy * 12, 85);
-        flashCone.fillStyle(0xffe9a0, 0.08); flashCone.fillCircle(farX, farY, 70);
-        flashCone.fillStyle(0xffe9a0, 0.10); flashCone.fillCircle(farX - aux * 25, farY - auy * 25, 58);
-        flashCone.fillStyle(0xffe9a0, 0.12); flashCone.fillCircle(farX - aux * 50, farY - auy * 50, 46);
-        // soften the far corners where the triangle edges would show
-        flashCone.fillStyle(0xffe9a0, 0.06);
-        flashCone.fillCircle(farX + apx * 140, farY + apy * 140, 45);
-        flashCone.fillCircle(farX - apx * 140, farY - apy * 140, 45);
+        var CN = 70, ci, ct, cx, cy, cr, ca, cu, fall;
+        for (ci = 0; ci < CN; ci++) {
+          ct = ci / (CN - 1);
+          cx = tx + aux * beamLen * ct; cy = ty + auy * beamLen * ct;
+          // gentle radius wobble so the beam's silhouette is never a
+          // perfectly straight line (the kit's edge is ragged gold dust)
+          cr = (10 + 185 * Math.pow(ct, 1.15)) * (1 + 0.06 * Math.sin(ci * 2.7) + 0.04 * Math.sin(ci * 5.3));
+          // full strength until 70% of the beam (the kit's cone stays
+          // bright gold almost to the shark's head), then a smoothstep
+          // falloff to zero at the nose — bright, then gone, no edge.
+          fall = 1;
+          if (ct > 0.7) { cu = (ct - 0.7) / 0.3; fall = 1 - cu * cu * (3 - 2 * cu); }
+          ca = 0.055 * fall;
+          flashCone.fillStyle(0xffd76a, ca * 0.55);
+          flashCone.fillCircle(cx, cy, cr * 1.3);
+          flashCone.fillStyle(0xffe9a0, ca);
+          flashCone.fillCircle(cx, cy, cr);
+        }
+        // v11: soft gold wash over the shark's HEAD (the kit's brightest
+        // area) — the beam lights the head now that the cone sits above
+        // the shark. Low alpha, so the glowing orange eye still burns
+        // through it.
+        var headX = shark.x + (shark.flipX ? 140 : -140), headY = shark.y - 10;
+        flashCone.fillStyle(0xffd76a, 0.05); flashCone.fillCircle(headX, headY, 115);
+        flashCone.fillStyle(0xffe9a0, 0.07); flashCone.fillCircle(headX, headY, 70);
         flashCone.fillStyle(0xfff6c8, 0.9); flashCone.fillCircle(tx, ty, 10);
         // dense plankton motes, placed inside the beam from their t/s fractions
         flashCone.fillStyle(0xffdf6e, 0.95);
