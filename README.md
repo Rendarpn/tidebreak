@@ -1,6 +1,10 @@
 # TIDEBREAK — The Last Light
 
-An underwater survival game for make.fun's
+[![make.fun · best-survival-game-20261130-2200](https://make.fun/badge/best-survival-game-20261130-2200.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![rank](https://make.fun/badge/best-survival-game-20261130-2200/Rendarpn/tidebreak/rank.svg)](https://make.fun/bounty/best-survival-game-20261130-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![reward](https://make.fun/badge/best-survival-game-20261130-2200/Rendarpn/tidebreak/reward.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+
+An underwater survival game for [make.fun's](https://make.fun/bounty/best-survival-game-20261130-2200)
 `best-survival-game-20261130-2200` bounty ($100 top 50).
 One diver, one day — Day 3 — four moments: build the Air Shelter,
 gather seaweed, ride the current, survive the night shark.
