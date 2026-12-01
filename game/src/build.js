@@ -7,14 +7,15 @@ function setupBuild() {
   props.push(sh);
   var tr = scene.add.image(1010, 430, 'trap').setDepth(4).setDisplaySize(240, 217);
   props.push(tr);
-  // v13: distant shark silhouette patrolling the open water behind the
-  // dome — far, dim, purely decorative (no AI, no damage, no collision).
-  // Depth 2 (below dome depth 4 / diver depth 10), alpha 0.42, slow
-  // drift in the empty upper-right water; never covers HUD, panel,
-  // diver, dome, trap or toast. Faces its direction of travel.
-  var bgShark = scene.add.image(1080, 185, 'shark-half').setDepth(2).setDisplaySize(210, 108).setAlpha(0.42);
+  // v15: bigger, clearer patrol shark — 1.5x (315x162), alpha 0.6 so the
+  // threat reads at judge size (768x480). Still purely decorative (no AI,
+  // no damage, no collision), depth 2 below dome (4) / diver (10), level
+  // horizontal patrol in the open upper-right water — never diving at the
+  // diver or dome. Patrol range kept clear of the v15 banner (ends x840)
+  // and the compass (x1202+): centre 1050->1010, left edge >= 852.
+  var bgShark = scene.add.image(1050, 200, 'shark-half').setDepth(2).setDisplaySize(315, 162).setAlpha(0.6);
   props.push(bgShark);
-  scene.tweens.add({ targets: bgShark, x: 985, y: 200, duration: 16000, yoyo: true, repeat: -1, ease: 'Sine.inOut',
+  scene.tweens.add({ targets: bgShark, x: 1010, y: 214, duration: 16000, yoyo: true, repeat: -1, ease: 'Sine.inOut',
     onYoyo: function (tw, t) { t.setFlipX(true); },
     onRepeat: function (tw, t) { t.setFlipX(false); } });
   // labelled material piles on the sand (decorative; counts are live in the HUD)

@@ -212,7 +212,9 @@ function update(time, delta) {
   if (G.o2 < 20 && Math.floor(G.elapsed * 2) % 2 === 0) toast('OXYGEN LOW \u2014 REFILL SOON!');
   // prompt for nearest item (top-centre in build so it clears the material piles;
   // y=584 in other scenes so it clears the taller hotbar, panel top y=610)
-  promptTxt.setY(G.mode === 'build' ? 168 : 584);
+  // v15: build prompt at y=232 (was 168) — the red threat banner now
+  // occupies y156-218, and the prompt must clear it and the dome (top ~308).
+  promptTxt.setY(G.mode === 'build' ? 232 : 584);
   if (near) promptTxt.setText('[E] ' + near.kind.toUpperCase());
   else if (G.mode === 'build' && dist(diver.x, diver.y, 640, 470) < 260 && !isBuilt(BUILD_ITEMS[G.buildSel].key) && canAfford(BUILD_ITEMS[G.buildSel]))
     promptTxt.setText('[E] BUILD ' + BUILD_ITEMS[G.buildSel].name + '!');

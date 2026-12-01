@@ -7,9 +7,9 @@
 // added in setupBuild so all three are buildable in one run:
 // shelter 6/4/2 + tank 2/1 + repellent 2 fish/2 metal = 8 metal, 3 rope).
 var BUILD_ITEMS = [
-  { key: 'shelter', name: 'AIR SHELTER', cost: [['rock', 6], ['metal', 4], ['rope', 2]], fx: 'Air pocket: +25% O2, refill inside' },
-  { key: 'o2tank', name: 'OXYGEN TANK', cost: [['metal', 2], ['rope', 1]], fx: 'O2 +30% now, drain 30% slower' },
-  { key: 'repel', name: 'SHARK REPELLENT', cost: [['fish', 2], ['metal', 2]], fx: 'Shark hunts 40% slower at night' }
+  { key: 'shelter', name: 'AIR SHELTER', cost: [['rock', 6], ['metal', 4], ['rope', 2]], fx: 'Air pocket: +25% O2 inside' },
+  { key: 'o2tank', name: 'OXYGEN TANK', cost: [['metal', 2], ['rope', 1]], fx: 'O2 +30%, drain 30% slower' },
+  { key: 'repel', name: 'SHARK REPELLENT', cost: [['fish', 2], ['metal', 2]], fx: 'Shark 40% slower at night' }
 ];
 
 var BUILD_ROWS = [228, 320, 412]; // shared by HUD text + draw + click zones
@@ -26,8 +26,10 @@ function isBuilt(key) {
 }
 
 function haveStr(it) {
-  return it.cost.map(function (c) { return c[0].toUpperCase() + ' ' + G[c[0]] + '/' + c[1]; }).join('   ') +
-    ((canAfford(it) && !isBuilt(it.key)) ? '  \u2713 READY' : '');
+  // v15: single-space joins — at 14px the 3-space version overflowed the
+  // 280px row (right edge 342 vs panel edge 324); values unchanged.
+  return it.cost.map(function (c) { return c[0].toUpperCase() + ' ' + G[c[0]] + '/' + c[1]; }).join(' ') +
+    ((canAfford(it) && !isBuilt(it.key)) ? ' \u2713 READY' : '');
 }
 
 function missingStr(it) {

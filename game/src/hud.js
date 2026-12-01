@@ -61,17 +61,22 @@ function buildHUD() {
   B.hp = reg('build', makeText(470, 76, 'HEALTH 90%', 20, '#9dffb0'));
   B.food = reg('build', makeText(470, 106, 'FOOD 12/30', 20, '#ffe9b0'));
   reg('build', makeText(1030, 24, '12:34 \u2014 DAY 3', 20, '#ffffff'));
-  // v13: night countdown chip (build 12:34, night 21:47 -> 9h 13m to night)
-  B.nightChip1 = reg('build', makeText(1098, 67, 'SHARK PATROLS AT NIGHT', 12, '#ff9a8a', 'center').setOrigin(0.5, 0));
-  B.nightChip2 = reg('build', makeText(1098, 85, 'NIGHT IN 9H 13M', 19, '#ffe27a', 'center').setOrigin(0.5, 0));
+  // v15: big red threat banner (replaces the small v13 chip) — centre of
+  // the open water, clear of the health/food panel above (ends y148),
+  // the dome below (top ~308), the shark patrol (left edge >= 852) and
+  // the diver. Display only, no mechanic.
+  B.nightChip1 = reg('build', makeText(590, 163, 'SHARK PATROLS AT NIGHT', 24, '#ffffff', 'center').setOrigin(0.5, 0));
+  B.nightChip2 = reg('build', makeText(590, 190, 'NIGHT IN 9H 13M', 20, '#ffe27a', 'center').setOrigin(0.5, 0));
   // build menu (left panel) — v12: 3 craftable items, select with 1-3 / click
-  reg('build', makeText(174, 194, 'BUILD MENU', 26, '#ffe27a', 'center').setOrigin(0.5, 0));
+  // v15: bigger, bolder menu text — title 30px, item names 21px, cost 17px
+  // (21px, not 23px: '3 · SHARK REPELLENT ✓' would overflow the 280px row)
+  reg('build', makeText(174, 194, 'BUILD MENU', 30, '#ffe27a', 'center').setOrigin(0.5, 0));
   B.rowTitle = []; B.rowCost = []; B.rowFx = []; B.rowHave = [];
   for (var ri = 0; ri < 3; ri++) {
-    B.rowTitle.push(reg('build', makeText(44, BUILD_ROWS[ri] + 5, '', 19, '#ffffff')));
-    B.rowCost.push(reg('build', makeText(44, BUILD_ROWS[ri] + 27, '', 15, '#cfeeff')));
-    B.rowFx.push(reg('build', makeText(44, BUILD_ROWS[ri] + 46, '', 13, '#ffe9b0')));
-    B.rowHave.push(reg('build', makeText(44, BUILD_ROWS[ri] + 64, '', 13, '#9dffb0')));
+    B.rowTitle.push(reg('build', makeText(44, BUILD_ROWS[ri] + 4, '', 21, '#ffffff')));
+    B.rowCost.push(reg('build', makeText(44, BUILD_ROWS[ri] + 29, '', 17, '#cfeeff')));
+    B.rowFx.push(reg('build', makeText(44, BUILD_ROWS[ri] + 49, '', 14, '#ffe9b0')));
+    B.rowHave.push(reg('build', makeText(44, BUILD_ROWS[ri] + 67, '', 13, '#9dffb0')));
   }
   B.buildBtn = reg('build', makeText(174, 517, 'BUILD [E]', 22, '#ffffff', 'center').setOrigin(0.5, 0));
   B.shelter = reg('build', makeText(44, 556, 'SHELTER 2/3 \u2014 WALLS DONE, ROOF NEXT', 14, '#ffe27a'));
@@ -263,9 +268,9 @@ function drawHUD() {
     bar(g, 40, 62, 200, 20, G.o2 / 100, G.o2 > 40 ? 0x2ee6c8 : 0xffb020);
     panel(g, 440, 64, 300, 84, 0x06283a, 0.85, 0x2a6a86);
     panel(g, 1010, 14, 254, 40, 0x06283a, 0.85, 0x2a6a86);
-    // v13: night countdown chip — under the clock, right of the
-    // health/food panel, clear of the compass (x 1202+) and the shark
-    panel(g, 1000, 60, 196, 58, 0x06283a, 0.9, 0xffd76a);
+    // v15: big red threat banner — centre open water (340,156,500,62),
+    // clear of HUD above, dome/diver below, shark patrol to the right.
+    panel(g, 340, 156, 500, 62, 0xc81e1e, 0.92, 0xffd76a);
     // compass circle
     g.fillStyle(0x0a3547, 1); g.fillCircle(1232, 96, 30);
     g.lineStyle(2, 0x6ec6e0, 1); g.strokeCircle(1232, 96, 30);
@@ -284,7 +289,7 @@ function drawHUD() {
       g.strokeRoundedRect(34, BUILD_ROWS[ri2], 280, 86, 8);
       T.rowTitle[ri2].setText((ri2 + 1) + ' \u00B7 ' + it2.name + (built2 ? ' \u2713' : ''));
       T.rowTitle[ri2].setColor(built2 ? '#9dffb0' : (sel2 ? '#ffe27a' : '#ffffff'));
-      T.rowCost[ri2].setText('Cost:  ' + costStr(it2));
+      T.rowCost[ri2].setText(costStr(it2)); // v15: no 'Cost:' prefix — 17px would overflow the 280px row
       T.rowFx[ri2].setText(it2.fx);
       T.rowHave[ri2].setText(haveStr(it2));
       T.rowHave[ri2].setColor(built2 ? '#9dffb0' : (afford2 ? '#9dffb0' : '#ffb0a0'));
