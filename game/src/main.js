@@ -1047,89 +1047,99 @@
       if (flashlight) {
         // yellow cylinder torch in the diver's hand, lens glowing at the tip
         flashlight.clear();
-        // v7: MUCH SLIMMER torch handle — v6's fist+handle (~37 px across)
-        // was almost as thick as the oxygen tank (~43 px), which Rendi
-        // flagged: a hand torch must be CLEARLY thinner than the tank.
-        // Body half-width 5/5.5 -> 3/3.5 (full ~7 px, ~0.16x tank),
-        // outline 6.5/7 -> 4/4.5, grip bands 5.5 -> 3.5. Lens position
-        // (tx, ty) and cone UNCHANGED; lens/glow shrunk slightly to match
-        // the slimmer head (glow 11->9, lens 6->5 — head still a touch
-        // wider than the body, like a real torch).
-        var bx = hx + apx * 4, by = hy + apy * 4, cx = hx - apx * 4, cy = hy - apy * 4;
-        var ex = tx + apx * 4.5, ey = ty + apy * 4.5, gx = tx - apx * 4.5, gy = ty - apy * 4.5;
+        // v8: SLIMMER STILL — v7's yellow body (7 px) was buried inside a
+        // 40 px dark fist, so Rendi still saw a thick black handle. v8
+        // thins the handle itself (body half-width 3/3.5 -> 2/2.5, full
+        // ~5 px, ~0.11x the 44 px tank; outline 4/4.5 -> 3/3.5; grip
+        // bands 3.5 -> 2.5) AND the v8 grip below no longer buries it —
+        // the yellow now shows between the wrapping fingers. Lens
+        // position (tx, ty) and cone UNCHANGED; lens/glow slimmed to
+        // match (glow 9->8, lens 5->4.5 — head still a touch wider than
+        // the body, like a real torch).
+        var bx = hx + apx * 3, by = hy + apy * 3, cx = hx - apx * 3, cy = hy - apy * 3;
+        var ex = tx + apx * 3.5, ey = ty + apy * 3.5, gx = tx - apx * 3.5, gy = ty - apy * 3.5;
         flashlight.fillStyle(0x1a1a1a, 1); // dark outline
         flashlight.fillPoints([{ x: bx, y: by }, { x: ex, y: ey }, { x: gx, y: gy }, { x: cx, y: cy }], true);
         flashlight.fillStyle(0xd8a018, 1); // yellow body
         flashlight.fillPoints([
-          { x: hx + apx * 3, y: hy + apy * 3 }, { x: tx + apx * 3.5, y: ty + apy * 3.5 },
-          { x: tx - apx * 3.5, y: ty - apy * 3.5 }, { x: hx - apx * 3, y: hy - apy * 3 }], true);
-        flashlight.lineStyle(3, 0x1a1a1a, 1); // grip bands
-        flashlight.lineBetween(hx + aux * 10 + apx * 3.5, hy + auy * 10 + apy * 3.5, hx + aux * 10 - apx * 3.5, hy + auy * 10 - apy * 3.5);
-        flashlight.lineBetween(hx + aux * 24 + apx * 3.5, hy + auy * 24 + apy * 3.5, hx + aux * 24 - apx * 3.5, hy + auy * 24 - apy * 3.5);
-        flashlight.fillStyle(0xfff6c8, 0.35); flashlight.fillCircle(tx, ty, 9); // lens glow
-        flashlight.fillStyle(0xfffbe0, 1); flashlight.fillCircle(tx, ty, 5); // bright lens
+          { x: hx + apx * 2, y: hy + apy * 2 }, { x: tx + apx * 2.5, y: ty + apy * 2.5 },
+          { x: tx - apx * 2.5, y: ty - apy * 2.5 }, { x: hx - apx * 2, y: hy - apy * 2 }], true);
+        flashlight.lineStyle(2, 0x1a1a1a, 1); // grip bands
+        flashlight.lineBetween(hx + aux * 10 + apx * 2.5, hy + auy * 10 + apy * 2.5, hx + aux * 10 - apx * 2.5, hy + auy * 10 - apy * 2.5);
+        flashlight.lineBetween(hx + aux * 24 + apx * 2.5, hy + auy * 24 + apy * 2.5, hx + aux * 24 - apx * 2.5, hy + auy * 24 - apy * 2.5);
+        flashlight.fillStyle(0xfff6c8, 0.35); flashlight.fillCircle(tx, ty, 8); // lens glow
+        flashlight.fillStyle(0xfffbe0, 1); flashlight.fillCircle(tx, ty, 4.5); // bright lens
       }
       if (grip) {
-        // v7 GRIP: same closed glove fist wrapped around the torch, but
-        // scaled down with the slimmer handle — v6 fist spanned ~37 px
-        // across, almost the tank's ~43 px. v7 fist body is ~15 px across
-        // (~0.34x tank): palm radii 10.5/9 -> 7.5/6.5, finger curls offset
-        // +13 -> +12 (r 5/4 -> 4/3.2), second-hand fingers -14 -> -13
-        // (r 5.5/4.5 -> 4/3.2), thumb -13 -> -12 (r 5.5/4.5 -> 4/3.2),
-        // cuff 10/7.5 -> 7.5/5.5 (half-length 9 -> 7), knuckle 1.8 -> 1.4.
-        // The sprite's open hands span k -11..+26 along the torch, so the
-        // grip is EXTENDED forward (extra finger curl at k +19, second-hand
-        // finger at k +8) so both hands stay covered and the torch still
-        // reads HELD, not floating. Fist centre (mx, my) and torch/lens/
-        // cone positions UNCHANGED.
+        // v8 GRIP (rev f) — HOOKS THAT FOLLOW THE SPRITE FINGERS. Rev b's
+        // hooks ran diagonally across BOTH hands, so the upper ones merged
+        // into a solid wedge and the lower ones only striped the lower
+        // hand's fan (whose fingers run HORIZONTAL, not diagonal). Rev c
+        // follows each hand's real finger direction: the upper fingers run
+        // up-forward (diagonal), the lower fingers run straight forward
+        // (horizontal). Each hook traces one sprite finger from mid-finger
+        // to its splayed tip, then BENDS around the slim handle and ends
+        // on the far side — so the torch reads HELD by fingers that curl.
+        // Narrow bands (rim 3.4 / glove 2.4) with real gaps between them,
+        // bends staggered along the handle so the yellow shows through.
+        // No palm capsule: the sprite's own hands are the palms. Fist
+        // centre (mx, my) and torch/lens/cone positions UNCHANGED.
         grip.clear();
         var mx = hx + aux * 4, my = hy + auy * 4; // fist centre, rear half
         var GLOVE = 0x24333e, RIM = 0x0e1418, CUFF = 0xd8a018;
-        var i, kx, ky;
-        // palm capsule: dark rim first, glove on top (slightly smaller than
-        // v6 so the yellow torch body still shows in front of the fist)
-        for (i = -2; i <= 2; i++) {
-          kx = mx + aux * i * 6; ky = my + auy * i * 6;
-          grip.fillStyle(RIM, 1); grip.fillCircle(kx, ky, 7.5);
+        // hooks in the torch frame [du, dp] rel hx (u along the torch,
+        // p across it, +p = screen-down in this shot).
+        var HOOKS = [
+          // upper hand: diagonal fingers, curl down under the torch
+          [[-6, -14], [0, -18], [6, -21], [13, -23], [14, -19], [13, -12], [12, -5], [11, 1], [9, 5]],
+          [[-6, -10], [0, -13], [5, -16], [11, -19], [12, -14], [12, -8], [11, -2], [10, 3], [8, 6]],
+          [[-6, -6], [0, -9], [4, -11], [6, -12], [8, -9], [9, -4], [8, 0], [7, 4], [5, 6]],
+          [[-6, -4], [0, -6], [4, -7], [6, -7], [8, -4], [8, 0], [7, 3], [5, 5]],
+          // lower hand (rev f): pixel-mapping the bare sprite showed rev d/e
+          // hooks sat 10 px TOO LOW — the lower fingers are at p +10..+26
+          // (not +20..+35), climbing up-right from the wrist to tips at
+          // (u +20..+23, p +16..+26), only ~18 px below the torch. Rev f
+          // hooks follow the MEASURED fingers to their tips, then curl up
+          // around the handle at u +18..+22, ending on the far side (p -4).
+          [[-12, 20], [-4, 19], [4, 18], [12, 17], [20, 17], [22, 12], [21, 6], [20, 0], [18, -4]],
+          [[-12, 23], [-4, 22], [4, 21], [12, 20], [20, 20], [22, 14], [21, 8], [20, 2], [18, -3]],
+          [[-12, 26], [-4, 25], [4, 24], [12, 23], [20, 23], [22, 17], [21, 11], [20, 5], [18, -2]],
+          [[-12, 29], [-4, 28], [4, 27], [12, 26], [20, 26], [22, 20], [21, 14], [20, 8], [18, 2], [17, -2]]
+        ];
+        // the lower hand's fan is LIGHTER grey than the upper hand, so thin
+        // dark hooks only striped it — the fan still read as an open hand.
+        // The lower hooks are therefore drawn WIDER (rim 5.0 / glove 3.8) so
+        // they fully cover the fan's fingers; the upper hooks stay narrow
+        // (3.4 / 2.4) because the upper hand already reads as a gripping
+        // fist. Both hands then read as the same dark glove, like the kit.
+        var drawHook = function (pts, rimW, gloveW) {
+          var j, a, b, c;
+          var P = function (q) { return { x: hx + aux * q[0] + apx * q[1], y: hy + auy * q[0] + apy * q[1] }; };
+          grip.lineStyle(rimW, RIM, 1);
+          for (j = 0; j < pts.length - 1; j++) { a = P(pts[j]); b = P(pts[j + 1]); grip.lineBetween(a.x, a.y, b.x, b.y); }
+          grip.lineStyle(gloveW, GLOVE, 1);
+          for (j = 0; j < pts.length - 1; j++) { a = P(pts[j]); b = P(pts[j + 1]); grip.lineBetween(a.x, a.y, b.x, b.y); }
+          for (j = 0; j < pts.length; j++) {
+            c = P(pts[j]);
+            grip.fillStyle(RIM, 1); grip.fillCircle(c.x, c.y, rimW / 2);
+            grip.fillStyle(GLOVE, 1); grip.fillCircle(c.x, c.y, gloveW / 2);
+          }
+        };
+        for (var hi = 0; hi < HOOKS.length; hi++) {
+          if (hi < 4) drawHook(HOOKS[hi], 3.4, 2.4); else drawHook(HOOKS[hi], 5, 3.8);
         }
-        for (i = -2; i <= 2; i++) {
-          kx = mx + aux * i * 6; ky = my + auy * i * 6;
-          grip.fillStyle(GLOVE, 1); grip.fillCircle(kx, ky, 6.5);
-        }
-        // second-hand fingers curled over the far side (-p): covers the
-        // sprite upper hand's splayed fingertips that peeked above the fist
-        [-8, 0, 8].forEach(function (k) {
-          var sx0 = mx + aux * k - apx * 13, sy0 = my + auy * k - apy * 13;
-          grip.fillStyle(RIM, 1); grip.fillCircle(sx0, sy0, 4);
-          grip.fillStyle(GLOVE, 1); grip.fillCircle(sx0, sy0, 3.2);
-        });
-        // yellow wrist cuff at the rear (matches the sprite's cuffs)
+        // yellow wrist cuff at the rear (matches the sprite's cuffs),
+        // slimmed to match the slimmer fist
         var cx0 = mx - aux * 15, cy0 = my - auy * 15;
-        grip.lineStyle(7.5, RIM, 1);
-        grip.lineBetween(cx0 + apx * 7, cy0 + apy * 7, cx0 - apx * 7, cy0 - apy * 7);
-        grip.lineStyle(5.5, CUFF, 1);
-        grip.lineBetween(cx0 + apx * 7, cy0 + apy * 7, cx0 - apx * 7, cy0 - apy * 7);
-        // 5 finger curls over the torch's top edge (+p side)
-        [-13, -5, 3, 11, 19].forEach(function (k) {
-          var fx0 = mx + aux * k + apx * 12, fy0 = my + auy * k + apy * 12;
-          grip.fillStyle(RIM, 1); grip.fillCircle(fx0, fy0, 4);
-          grip.fillStyle(GLOVE, 1); grip.fillCircle(fx0, fy0, 3.2);
-        });
-        // finger separator grooves
-        grip.lineStyle(1.5, RIM, 0.9);
-        [-9, -1, 7, 15].forEach(function (k) {
-          var gx0 = mx + aux * k + apx * 6.5, gy0 = my + auy * k + apy * 6.5;
-          var gx1 = mx + aux * k + apx * 13, gy1 = my + auy * k + apy * 13;
-          grip.lineBetween(gx0, gy0, gx1, gy1);
-        });
-        // thumb curled under the torch (-p side, toward the lens)
-        var thx = mx + aux * 8 - apx * 12, thy = my + auy * 8 - apy * 12;
-        grip.fillStyle(RIM, 1); grip.fillCircle(thx, thy, 4);
-        grip.fillStyle(GLOVE, 1); grip.fillCircle(thx, thy, 3.2);
-        // knuckle highlight so the fist reads as a hand, not a blob
+        grip.lineStyle(6.5, RIM, 1);
+        grip.lineBetween(cx0 + apx * 6, cy0 + apy * 6, cx0 - apx * 6, cy0 - apy * 6);
+        grip.lineStyle(4.5, CUFF, 1);
+        grip.lineBetween(cx0 + apx * 6, cy0 + apy * 6, cx0 - apx * 6, cy0 - apy * 6);
+        // knuckle highlights at the top of each curl so the hooks read as
+        // fingers, not wires
         grip.fillStyle(0x3d5261, 1);
-        [-13, -5, 3, 11, 19].forEach(function (k) {
-          grip.fillCircle(mx + aux * k + apx * 9, my + auy * k + apy * 9, 1.4);
+        [[12, -12], [10, -8], [8, -4], [13, 21], [12, 17], [11, 13], [10, 9]].forEach(function (q) {
+          grip.fillCircle(hx + aux * q[0] + apx * q[1], hy + auy * q[0] + apy * q[1], 1.1);
         });
       }
       if (flashCone) {
