@@ -852,10 +852,12 @@
     // fraction along the beam (t) + lateral fraction (s), so motes stay
     // inside the beam as it shortens to the shark's nose; spread grows
     // with distance, like the kit's wide volumetric cone
+    // v7: DENSE plankton — the kit's cone is packed with thousands of tiny
+    // gold motes; v6's 150 read sparse and pale. 1000 motes, mostly r1-2.
     plankton = [];
-    for (var pi = 0; pi < 150; pi++) {
+    for (var pi = 0; pi < 1000; pi++) {
       plankton.push({ t: 0.08 + Math.random() * 0.9, s: (Math.random() * 2 - 1) * 0.92,
-        r: (pi % 9 === 0) ? Phaser.Math.Between(4, 5) : Phaser.Math.Between(1, 3) });
+        r: (pi % 12 === 0) ? Phaser.Math.Between(3, 4) : Phaser.Math.Between(1, 2) });
     }
     sfx('alarm');
     toast('SHARK NEARBY 12M \u2014 GET TO THE SAFE ZONE!');
@@ -1045,104 +1047,125 @@
       if (flashlight) {
         // yellow cylinder torch in the diver's hand, lens glowing at the tip
         flashlight.clear();
-        // v6: SLIMMER torch handle — the v5 grip was too thick, so the
-        // fingers had to splay wide to wrap it. Thinner handle (body
-        // half-width 7/8 -> 5/5.5, outline 9/10 -> 6.5/7) lets the
-        // smaller v6 fist wrap it naturally. Lens position (tx, ty) and
-        // cone UNCHANGED; lens glow shrunk slightly to match (14->11, 7->6).
-        var bx = hx + apx * 6.5, by = hy + apy * 6.5, cx = hx - apx * 6.5, cy = hy - apy * 6.5;
-        var ex = tx + apx * 7, ey = ty + apy * 7, gx = tx - apx * 7, gy = ty - apy * 7;
+        // v7: MUCH SLIMMER torch handle — v6's fist+handle (~37 px across)
+        // was almost as thick as the oxygen tank (~43 px), which Rendi
+        // flagged: a hand torch must be CLEARLY thinner than the tank.
+        // Body half-width 5/5.5 -> 3/3.5 (full ~7 px, ~0.16x tank),
+        // outline 6.5/7 -> 4/4.5, grip bands 5.5 -> 3.5. Lens position
+        // (tx, ty) and cone UNCHANGED; lens/glow shrunk slightly to match
+        // the slimmer head (glow 11->9, lens 6->5 — head still a touch
+        // wider than the body, like a real torch).
+        var bx = hx + apx * 4, by = hy + apy * 4, cx = hx - apx * 4, cy = hy - apy * 4;
+        var ex = tx + apx * 4.5, ey = ty + apy * 4.5, gx = tx - apx * 4.5, gy = ty - apy * 4.5;
         flashlight.fillStyle(0x1a1a1a, 1); // dark outline
         flashlight.fillPoints([{ x: bx, y: by }, { x: ex, y: ey }, { x: gx, y: gy }, { x: cx, y: cy }], true);
         flashlight.fillStyle(0xd8a018, 1); // yellow body
         flashlight.fillPoints([
-          { x: hx + apx * 5, y: hy + apy * 5 }, { x: tx + apx * 5.5, y: ty + apy * 5.5 },
-          { x: tx - apx * 5.5, y: ty - apy * 5.5 }, { x: hx - apx * 5, y: hy - apy * 5 }], true);
+          { x: hx + apx * 3, y: hy + apy * 3 }, { x: tx + apx * 3.5, y: ty + apy * 3.5 },
+          { x: tx - apx * 3.5, y: ty - apy * 3.5 }, { x: hx - apx * 3, y: hy - apy * 3 }], true);
         flashlight.lineStyle(3, 0x1a1a1a, 1); // grip bands
-        flashlight.lineBetween(hx + aux * 10 + apx * 5.5, hy + auy * 10 + apy * 5.5, hx + aux * 10 - apx * 5.5, hy + auy * 10 - apy * 5.5);
-        flashlight.lineBetween(hx + aux * 24 + apx * 5.5, hy + auy * 24 + apy * 5.5, hx + aux * 24 - apx * 5.5, hy + auy * 24 - apy * 5.5);
-        flashlight.fillStyle(0xfff6c8, 0.35); flashlight.fillCircle(tx, ty, 11); // lens glow
-        flashlight.fillStyle(0xfffbe0, 1); flashlight.fillCircle(tx, ty, 6); // bright lens
+        flashlight.lineBetween(hx + aux * 10 + apx * 3.5, hy + auy * 10 + apy * 3.5, hx + aux * 10 - apx * 3.5, hy + auy * 10 - apy * 3.5);
+        flashlight.lineBetween(hx + aux * 24 + apx * 3.5, hy + auy * 24 + apy * 3.5, hx + aux * 24 - apx * 3.5, hy + auy * 24 - apy * 3.5);
+        flashlight.fillStyle(0xfff6c8, 0.35); flashlight.fillCircle(tx, ty, 9); // lens glow
+        flashlight.fillStyle(0xfffbe0, 1); flashlight.fillCircle(tx, ty, 5); // bright lens
       }
       if (grip) {
-        // v6 GRIP: closed glove fist wrapped around the torch body, drawn
-        // OVER the torch (depth 12) in the torch's own frame (u = torch
-        // axis, p = perpendicular). Palm capsule covers the rear half of
-        // the torch + the sprite's open-hand fingers; 4 finger curls sit on
-        // the torch's top edge, thumb underneath, yellow cuff at the wrist.
-        // Lens + front of the torch stay exposed, cone untouched.
-        // v6: all radii shrunk ~0.7x vs v5 — v5 fist was ~3x arm width,
-        // target ~1.5-2x like the kit. Fist centre (mx, my) and torch/lens/
-        // cone positions UNCHANGED so the torch stays gripped.
+        // v7 GRIP: same closed glove fist wrapped around the torch, but
+        // scaled down with the slimmer handle — v6 fist spanned ~37 px
+        // across, almost the tank's ~43 px. v7 fist body is ~15 px across
+        // (~0.34x tank): palm radii 10.5/9 -> 7.5/6.5, finger curls offset
+        // +13 -> +12 (r 5/4 -> 4/3.2), second-hand fingers -14 -> -13
+        // (r 5.5/4.5 -> 4/3.2), thumb -13 -> -12 (r 5.5/4.5 -> 4/3.2),
+        // cuff 10/7.5 -> 7.5/5.5 (half-length 9 -> 7), knuckle 1.8 -> 1.4.
+        // The sprite's open hands span k -11..+26 along the torch, so the
+        // grip is EXTENDED forward (extra finger curl at k +19, second-hand
+        // finger at k +8) so both hands stay covered and the torch still
+        // reads HELD, not floating. Fist centre (mx, my) and torch/lens/
+        // cone positions UNCHANGED.
         grip.clear();
         var mx = hx + aux * 4, my = hy + auy * 4; // fist centre, rear half
         var GLOVE = 0x24333e, RIM = 0x0e1418, CUFF = 0xd8a018;
         var i, kx, ky;
         // palm capsule: dark rim first, glove on top (slightly smaller than
-        // v5a so the yellow torch body still shows in front of the fist)
+        // v6 so the yellow torch body still shows in front of the fist)
         for (i = -2; i <= 2; i++) {
           kx = mx + aux * i * 6; ky = my + auy * i * 6;
-          grip.fillStyle(RIM, 1); grip.fillCircle(kx, ky, 10.5);
+          grip.fillStyle(RIM, 1); grip.fillCircle(kx, ky, 7.5);
         }
         for (i = -2; i <= 2; i++) {
           kx = mx + aux * i * 6; ky = my + auy * i * 6;
-          grip.fillStyle(GLOVE, 1); grip.fillCircle(kx, ky, 9);
+          grip.fillStyle(GLOVE, 1); grip.fillCircle(kx, ky, 6.5);
         }
         // second-hand fingers curled over the far side (-p): covers the
         // sprite upper hand's splayed fingertips that peeked above the fist
-        [-8, 0].forEach(function (k) {
-          var sx0 = mx + aux * k - apx * 14, sy0 = my + auy * k - apy * 14;
-          grip.fillStyle(RIM, 1); grip.fillCircle(sx0, sy0, 5.5);
-          grip.fillStyle(GLOVE, 1); grip.fillCircle(sx0, sy0, 4.5);
+        [-8, 0, 8].forEach(function (k) {
+          var sx0 = mx + aux * k - apx * 13, sy0 = my + auy * k - apy * 13;
+          grip.fillStyle(RIM, 1); grip.fillCircle(sx0, sy0, 4);
+          grip.fillStyle(GLOVE, 1); grip.fillCircle(sx0, sy0, 3.2);
         });
         // yellow wrist cuff at the rear (matches the sprite's cuffs)
         var cx0 = mx - aux * 15, cy0 = my - auy * 15;
-        grip.lineStyle(10, RIM, 1);
-        grip.lineBetween(cx0 + apx * 9, cy0 + apy * 9, cx0 - apx * 9, cy0 - apy * 9);
-        grip.lineStyle(7.5, CUFF, 1);
-        grip.lineBetween(cx0 + apx * 9, cy0 + apy * 9, cx0 - apx * 9, cy0 - apy * 9);
-        // 4 finger curls over the torch's top edge (+p side)
-        [-13, -5, 3, 11].forEach(function (k) {
-          var fx0 = mx + aux * k + apx * 13, fy0 = my + auy * k + apy * 13;
-          grip.fillStyle(RIM, 1); grip.fillCircle(fx0, fy0, 5);
-          grip.fillStyle(GLOVE, 1); grip.fillCircle(fx0, fy0, 4);
+        grip.lineStyle(7.5, RIM, 1);
+        grip.lineBetween(cx0 + apx * 7, cy0 + apy * 7, cx0 - apx * 7, cy0 - apy * 7);
+        grip.lineStyle(5.5, CUFF, 1);
+        grip.lineBetween(cx0 + apx * 7, cy0 + apy * 7, cx0 - apx * 7, cy0 - apy * 7);
+        // 5 finger curls over the torch's top edge (+p side)
+        [-13, -5, 3, 11, 19].forEach(function (k) {
+          var fx0 = mx + aux * k + apx * 12, fy0 = my + auy * k + apy * 12;
+          grip.fillStyle(RIM, 1); grip.fillCircle(fx0, fy0, 4);
+          grip.fillStyle(GLOVE, 1); grip.fillCircle(fx0, fy0, 3.2);
         });
         // finger separator grooves
         grip.lineStyle(1.5, RIM, 0.9);
-        [-9, -1, 7].forEach(function (k) {
-          var gx0 = mx + aux * k + apx * 8, gy0 = my + auy * k + apy * 8;
-          var gx1 = mx + aux * k + apx * 17, gy1 = my + auy * k + apy * 17;
+        [-9, -1, 7, 15].forEach(function (k) {
+          var gx0 = mx + aux * k + apx * 6.5, gy0 = my + auy * k + apy * 6.5;
+          var gx1 = mx + aux * k + apx * 13, gy1 = my + auy * k + apy * 13;
           grip.lineBetween(gx0, gy0, gx1, gy1);
         });
         // thumb curled under the torch (-p side, toward the lens)
-        var thx = mx + aux * 8 - apx * 13, thy = my + auy * 8 - apy * 13;
-        grip.fillStyle(RIM, 1); grip.fillCircle(thx, thy, 5.5);
-        grip.fillStyle(GLOVE, 1); grip.fillCircle(thx, thy, 4.5);
+        var thx = mx + aux * 8 - apx * 12, thy = my + auy * 8 - apy * 12;
+        grip.fillStyle(RIM, 1); grip.fillCircle(thx, thy, 4);
+        grip.fillStyle(GLOVE, 1); grip.fillCircle(thx, thy, 3.2);
         // knuckle highlight so the fist reads as a hand, not a blob
         grip.fillStyle(0x3d5261, 1);
-        [-13, -5, 3, 11].forEach(function (k) {
-          grip.fillCircle(mx + aux * k + apx * 11, my + auy * k + apy * 11, 1.8);
+        [-13, -5, 3, 11, 19].forEach(function (k) {
+          grip.fillCircle(mx + aux * k + apx * 9, my + auy * k + apy * 9, 1.4);
         });
       }
       if (flashCone) {
-        // wide, volumetric beam: soft outer wash + main beam + hot core,
-        // with a blurred far edge (pale discs) instead of a hard triangle
+        // v7 cone, like the kit: WIDE, VOLUMETRIC, DENSE gold, soft diffuse
+        // edges, bright golden — no hard triangle outline. Extra low-alpha
+        // outer wash + brighter cores, and the far end dissolves into a
+        // stack of soft discs (plus discs at the far corners) instead of a
+        // straight edge. Beam still starts at the lens (tx, ty) and ends
+        // at the shark's nose — the shark stays OUTSIDE the cone, lit
+        // from the side (cone depth 8 < shark depth 9), as in v6.
         flashCone.clear();
         var coneTri = function (color, alpha, len, half) {
           var exx = tx + aux * len, eyy = ty + auy * len;
           flashCone.fillStyle(color, alpha);
           flashCone.fillTriangle(tx, ty, exx + apx * half, eyy + apy * half, exx - apx * half, eyy - apy * half);
         };
-        coneTri(0xffd76a, 0.10, beamLen, 175);
-        coneTri(0xffd76a, 0.22, beamLen, 150);
-        coneTri(0xffe9a0, 0.30, beamLen * 0.82, 95);
-        coneTri(0xfff3c0, 0.30, beamLen * 0.60, 48);
+        coneTri(0xffd76a, 0.03, beamLen, 235); // faintest outer wash
+        coneTri(0xffd76a, 0.06, beamLen, 205); // outer wash, barely there
+        coneTri(0xffd76a, 0.14, beamLen, 175);
+        coneTri(0xffd76a, 0.26, beamLen, 150);
+        coneTri(0xffe9a0, 0.36, beamLen * 0.85, 100);
+        coneTri(0xfff3c0, 0.38, beamLen * 0.62, 50);
         var farX = tx + aux * beamLen, farY = ty + auy * beamLen;
-        flashCone.fillStyle(0xffe9a0, 0.10); flashCone.fillCircle(farX, farY, 60);
-        flashCone.fillStyle(0xffe9a0, 0.12); flashCone.fillCircle(farX - aux * 22, farY - auy * 22, 48);
+        // soft far cap: stacked discs fading out past the triangle's end,
+        // so the beam dissolves instead of ending on a straight line
+        flashCone.fillStyle(0xffe9a0, 0.05); flashCone.fillCircle(farX + aux * 12, farY + auy * 12, 85);
+        flashCone.fillStyle(0xffe9a0, 0.08); flashCone.fillCircle(farX, farY, 70);
+        flashCone.fillStyle(0xffe9a0, 0.10); flashCone.fillCircle(farX - aux * 25, farY - auy * 25, 58);
+        flashCone.fillStyle(0xffe9a0, 0.12); flashCone.fillCircle(farX - aux * 50, farY - auy * 50, 46);
+        // soften the far corners where the triangle edges would show
+        flashCone.fillStyle(0xffe9a0, 0.06);
+        flashCone.fillCircle(farX + apx * 140, farY + apy * 140, 45);
+        flashCone.fillCircle(farX - apx * 140, farY - apy * 140, 45);
         flashCone.fillStyle(0xfff6c8, 0.9); flashCone.fillCircle(tx, ty, 10);
         // dense plankton motes, placed inside the beam from their t/s fractions
-        flashCone.fillStyle(0xffe27a, 0.85);
+        flashCone.fillStyle(0xffdf6e, 0.95);
         plankton.forEach(function (pt) {
           var pd = pt.t * beamLen, pw = 140 * pt.t * pt.s;
           flashCone.fillCircle(tx + aux * pd + apx * pw, ty + auy * pd + apy * pw, pt.r);
