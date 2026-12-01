@@ -22,6 +22,7 @@
     o2: 75, health: 90, hunger: 60, food: 12,
     seaweed: 3, fish: 3, crab: 0, rock: 0, metal: 0, rope: 0,
     shelter: 2, trapFish: 3, currentGot: 0, currentNeed: 3,
+    buildSel: 0, o2Tank: false, repel: false,
     depth: -18, speed: 0, sharkDist: 12, time: '12:34',
     elapsed: 0, playSecs: 0, muted: false, startedAt: 0,
     msg: '', msgT: 0, buildOpen: true, riding: false, safe: false,
@@ -42,6 +43,66 @@
                quest: 'SURVIVE THE NIGHT', next: 'REACH THE SAFE ZONE', title: 'DAY 3 \u2022 21:47 \u2014 NIGHT SHARK',
                tint: 0xbfd9ff, flip: true }
   };
+
+  // ---------------- build menu items (v12) ----------------
+  // Three craftable answers to the deep's dangers. Costs use the materials
+  // already scattered in the build scene (extra metal/rope pickups were
+  // added in setupBuild so all three are buildable in one run:
+  // shelter 6/4/2 + tank 2/1 + repellent 2 fish/2 metal = 8 metal, 3 rope).
+  var BUILD_ITEMS = [
+    { key: 'shelter', name: 'AIR SHELTER', cost: [['rock', 6], ['metal', 4], ['rope', 2]], fx: 'Air pocket: +25% O2, refill inside' },
+    { key: 'o2tank', name: 'OXYGEN TANK', cost: [['metal', 2], ['rope', 1]], fx: 'O2 +30% now, drain 30% slower' },
+    { key: 'repel', name: 'SHARK REPELLENT', cost: [['fish', 2], ['metal', 2]], fx: 'Shark hunts 40% slower at night' }
+  ];
+  var BUILD_ROWS = [228, 320, 412]; // shared by HUD text + draw + click zones
+  function costStr(it) { return it.cost.map(function (c) { return c[0].toUpperCase() + ' \u00D7' + c[1]; }).join('   '); }
+  function canAfford(it) { return it.cost.every(function (c) { return G[c[0]] >= c[1]; }); }
+  function isBuilt(key) {
+    if (key === 'shelter') return G.shelter >= 3;
+    if (key === 'o2tank') return G.o2Tank;
+    if (key === 'repel') return G.repel;
+    return false;
+  }
+  function haveStr(it) {
+    return it.cost.map(function (c) { return c[0].toUpperCase() + ' ' + G[c[0]] + '/' + c[1]; }).join('   ') +
+      ((canAfford(it) && !isBuilt(it.key)) ? '  \u2713 READY' : '');
+  }
+  function missingStr(it) {
+    return it.cost.filter(function (c) { return G[c[0]] < c[1]; })
+      .map(function (c) { return c[0].toUpperCase() + ' \u00D7' + (c[1] - G[c[0]]); }).join(' + ');
+  }
+  // Build the selected menu item (E at the dome, or click on BUILD).
+  // Shelter keeps its old behaviour exactly (complete + transition);
+  // the two new items apply a real, lasting effect and stay in build.
+  function buildSelected() {
+    var it = BUILD_ITEMS[G.buildSel];
+    if (isBuilt(it.key)) { toast(it.name + ' already built'); return false; }
+    if (!canAfford(it)) { toast('Need ' + missingStr(it) + ' for ' + it.name); return false; }
+    it.cost.forEach(function (c) { G[c[0]] -= c[1]; });
+    if (it.key === 'shelter') {
+      G.shelter = 3;
+      G.o2 = Math.min(100, G.o2 + 25);
+      sfx('build');
+      toast('AIR SHELTER COMPLETE! +25% OXYGEN \u2014 air pocket restored');
+      refreshBuildPanel();
+      G.transitioning = true;
+      scene.time.delayedCall(1200, function () { nextMode(); });
+      return true;
+    }
+    if (it.key === 'o2tank') {
+      G.o2Tank = true;
+      G.o2 = Math.min(100, G.o2 + 30);
+      sfx('build');
+      toast('OXYGEN TANK INSTALLED! +30% O2, drain 30% slower');
+    }
+    if (it.key === 'repel') {
+      G.repel = true;
+      sfx('build');
+      toast('SHARK REPELLENT DEPLOYED! Shark hunts 40% slower');
+    }
+    refreshBuildPanel();
+    return true;
+  }
 
   // ---------------- audio (synthesized, no files) ----------------
   var AC = null;
@@ -183,6 +244,10 @@
     cursors = this.input.keyboard.createCursorKeys();
     this.input.keyboard.on('keydown-E', onInteract);
     this.input.keyboard.on('keydown-B', function () { if (G.mode === 'build') { G.buildOpen = !G.buildOpen; refreshBuildPanel(); } });
+    // v12: 1/2/3 select a build-menu item
+    this.input.keyboard.on('keydown-ONE', function () { if (G.mode === 'build') { G.buildSel = 0; refreshBuildPanel(); } });
+    this.input.keyboard.on('keydown-TWO', function () { if (G.mode === 'build') { G.buildSel = 1; refreshBuildPanel(); } });
+    this.input.keyboard.on('keydown-THREE', function () { if (G.mode === 'build') { G.buildSel = 2; refreshBuildPanel(); } });
     this.input.keyboard.on('keydown-M', function () { G.muted = !G.muted; setAmbienceMuted(G.muted); toast(G.muted ? 'Sound OFF [M]' : 'Sound ON [M]'); });
     this.input.keyboard.on('keydown-R', function () { if (G.mode === 'victory' || G.mode === 'gameover') startGame('build'); });
     this.input.keyboard.on('keydown-N', function () { if (DEBUG) nextMode(); });
@@ -190,6 +255,19 @@
     this.input.on('pointerdown', function (p) {
       if (G.mode === 'title') { startGame('build'); return; }
       if (G.mode === 'victory' || G.mode === 'gameover') { startGame('build'); return; }
+      if (G.mode === 'build') {
+        // v12: click a menu row to select it, click BUILD to build it
+        for (var ri3 = 0; ri3 < 3; ri3++) {
+          if (p.x >= 34 && p.x <= 314 && p.y >= BUILD_ROWS[ri3] && p.y <= BUILD_ROWS[ri3] + 86) {
+            G.buildSel = ri3; refreshBuildPanel(); return;
+          }
+        }
+        if (p.x >= 44 && p.x <= 304 && p.y >= 506 && p.y <= 548) {
+          if (diver && dist(diver.x, diver.y, 640, 470) < 260) buildSelected();
+          else toast('Swim to the shelter dome to build!');
+          return;
+        }
+      }
       var best = null, bd = 120;
       items.forEach(function (it) {
         if (!it.active) return;
@@ -310,21 +388,22 @@
     B.hp = reg('build', makeText(470, 76, 'HEALTH 90%', 20, '#9dffb0'));
     B.food = reg('build', makeText(470, 106, 'FOOD 12/30', 20, '#ffe9b0'));
     reg('build', makeText(1030, 24, '12:34 \u2014 DAY 3', 20, '#ffffff'));
-    // build menu (left panel)
-    reg('build', makeText(174, 196, 'BUILD MENU', 26, '#ffe27a', 'center').setOrigin(0.5, 0));
-    reg('build', makeText(44, 238, 'AIR SHELTER', 24, '#241a00', 'left', 0));
-    B.cost = reg('build', makeText(44, 276, 'Cost:  ROCK \u00D76   METAL \u00D74   ROPE \u00D72', 16, '#cfeeff'));
-    B.have = reg('build', makeText(44, 306, 'Have:  ROCK \u00D70   METAL \u00D70   ROPE \u00D70', 16, '#9dffb0'));
-    reg('build', makeText(44, 336, 'Materials Gathered:', 16, '#9dffb0'));
-    B.mats = reg('build', makeText(44, 360, '', 16, '#ffffff'));
-    B.buildBtn = reg('build', makeText(174, 448, 'BUILD [E]', 22, '#ffffff', 'center').setOrigin(0.5, 0));
-    B.shelter = reg('build', makeText(44, 496, 'SHELTER 2/3 \u2014 WALLS DONE, ROOF NEXT', 15, '#ffe27a'));
-    reg('build', makeText(44, 520, 'Creates an air pocket to restore oxygen.\nFish trap catches +1 fish every 8s.', 14, '#cfeeff'));
+    // build menu (left panel) — v12: 3 craftable items, select with 1-3 / click
+    reg('build', makeText(174, 194, 'BUILD MENU', 26, '#ffe27a', 'center').setOrigin(0.5, 0));
+    B.rowTitle = []; B.rowCost = []; B.rowFx = []; B.rowHave = [];
+    for (var ri = 0; ri < 3; ri++) {
+      B.rowTitle.push(reg('build', makeText(44, BUILD_ROWS[ri] + 5, '', 19, '#ffffff')));
+      B.rowCost.push(reg('build', makeText(44, BUILD_ROWS[ri] + 27, '', 15, '#cfeeff')));
+      B.rowFx.push(reg('build', makeText(44, BUILD_ROWS[ri] + 46, '', 13, '#ffe9b0')));
+      B.rowHave.push(reg('build', makeText(44, BUILD_ROWS[ri] + 64, '', 13, '#9dffb0')));
+    }
+    B.buildBtn = reg('build', makeText(174, 517, 'BUILD [E]', 22, '#ffffff', 'center').setOrigin(0.5, 0));
+    B.shelter = reg('build', makeText(44, 556, 'SHELTER 2/3 \u2014 WALLS DONE, ROOF NEXT', 14, '#ffe27a'));
     B.rockLab = reg('build', makeText(400, 548, 'ROCK \u00D76', 16, '#ffe27a', 'center').setOrigin(0.5, 0));
     B.metalLab = reg('build', makeText(486, 592, 'METAL \u00D74', 16, '#ffe27a', 'center').setOrigin(0.5, 0));
     B.ropeLab = reg('build', makeText(566, 606, 'ROPE \u00D72', 16, '#ffe27a', 'center').setOrigin(0.5, 0));
     B.trapLab = reg('build', makeText(1010, 560, 'TRAP: 3 FISH \u2713', 17, '#ffffff', 'center').setOrigin(0.5, 0));
-    reg('build', makeText(640, 696, 'HOLD 1-8 TO SELECT  |  E TO BUILD  |  TAB INVENTORY', 13, '#bfe3ef', 'center').setOrigin(0.5, 0));
+    reg('build', makeText(640, 696, '1-3 SELECT ITEM  |  E TO BUILD  |  B BUILD MENU', 13, '#bfe3ef', 'center').setOrigin(0.5, 0));
     makeHotbar('build', 60, 620, [
       { icon: 'item-rock', num: '1', get: function () { return G.rock; } },
       { icon: 'item-metal', num: '2', get: function () { return G.metal; } },
@@ -484,26 +563,39 @@
       g.lineStyle(2, 0x6ec6e0, 1); g.strokeCircle(1232, 96, 30);
       g.fillStyle(0xffd76a, 1); g.fillTriangle(1232, 74, 1224, 100, 1240, 100);
       g.fillStyle(0xff5040, 1); g.fillTriangle(1232, 118, 1224, 100, 1240, 100);
-      // build menu
-      panel(g, 24, 180, 300, 410, 0x0a3a4a, 0.92, 0x6ec6e0);
-      g.fillStyle(0xffd76a, 1); g.fillRoundedRect(34, 232, 280, 36, 8);
-      var ready = G.rock >= 6 && G.metal >= 4 && G.rope >= 2 && G.shelter < 3;
-      g.fillStyle(ready ? 0x2fae4a : 0x1a5a2a, 1); g.fillRoundedRect(44, 440, 260, 44, 8);
-      g.lineStyle(2, ready ? 0x9dffb0 : 0x3a8aa8, 1); g.strokeRoundedRect(44, 440, 260, 44, 8);
-      // shelter progress: 3 segments (below the description, clear of the text)
+      // build menu — v12: 3 selectable rows (panel 24,180,300,420)
+      panel(g, 24, 180, 300, 420, 0x0a3a4a, 0.92, 0x6ec6e0);
+      for (var ri2 = 0; ri2 < 3; ri2++) {
+        var it2 = BUILD_ITEMS[ri2];
+        var built2 = isBuilt(it2.key);
+        var afford2 = canAfford(it2);
+        var sel2 = (G.buildSel === ri2);
+        g.fillStyle(built2 ? 0x14401e : (sel2 ? 0x14455e : 0x0a3547), 1);
+        g.fillRoundedRect(34, BUILD_ROWS[ri2], 280, 86, 8);
+        g.lineStyle(sel2 ? 3 : 2, built2 ? 0x37e05a : (sel2 ? 0xffd76a : 0x3a8aa8), 1);
+        g.strokeRoundedRect(34, BUILD_ROWS[ri2], 280, 86, 8);
+        T.rowTitle[ri2].setText((ri2 + 1) + ' \u00B7 ' + it2.name + (built2 ? ' \u2713' : ''));
+        T.rowTitle[ri2].setColor(built2 ? '#9dffb0' : (sel2 ? '#ffe27a' : '#ffffff'));
+        T.rowCost[ri2].setText('Cost:  ' + costStr(it2));
+        T.rowFx[ri2].setText(it2.fx);
+        T.rowHave[ri2].setText(haveStr(it2));
+        T.rowHave[ri2].setColor(built2 ? '#9dffb0' : (afford2 ? '#9dffb0' : '#ffb0a0'));
+      }
+      var selIt = BUILD_ITEMS[G.buildSel];
+      var selBuilt = isBuilt(selIt.key);
+      var selReady = canAfford(selIt) && !selBuilt;
+      g.fillStyle(selReady ? 0x2fae4a : 0x1a5a2a, 1); g.fillRoundedRect(44, 506, 260, 42, 8);
+      g.lineStyle(2, selReady ? 0x9dffb0 : 0x3a8aa8, 1); g.strokeRoundedRect(44, 506, 260, 42, 8);
+      // shelter progress: 3 segments
       for (var i = 0; i < 3; i++) {
         g.fillStyle(i < G.shelter ? 0xffd76a : 0x0a1a26, 1);
-        g.fillRoundedRect(44 + i * 88, 560, 80, 14, 4);
+        g.fillRoundedRect(44 + i * 88, 576, 80, 12, 4);
       }
       T.o2pct.setText(fmt(G.o2) + '%');
       T.depth.setText('DEPTH ' + Math.round(G.depth) + 'm');
       T.hp.setText('HEALTH ' + fmt(G.health) + '%');
       T.food.setText('FOOD ' + G.food + '/30');
-      T.have.setText('Have:  ROCK \u00D7' + G.rock + '   METAL \u00D7' + G.metal + '   ROPE \u00D7' + G.rope);
-      T.mats.setText((G.rock >= 6 ? '\u2713 ' : '\u25CB ') + 'ROCK \u00D7' + G.rock + '/6\n' +
-        (G.metal >= 4 ? '\u2713 ' : '\u25CB ') + 'METAL \u00D7' + G.metal + '/4\n' +
-        (G.rope >= 2 ? '\u2713 ' : '\u25CB ') + 'ROPE \u00D7' + G.rope + '/2');
-      T.buildBtn.setText(ready ? 'BUILD [E] \u2014 READY!' : (G.shelter >= 3 ? 'SHELTER COMPLETE!' : 'BUILD [E]'));
+      T.buildBtn.setText(selBuilt ? '\u2713 BUILT' : (selReady ? 'BUILD [E] \u2014 READY!' : 'BUILD [E]'));
       T.shelter.setText('SHELTER ' + G.shelter + '/3 \u2014 ' + (G.shelter >= 3 ? 'COMPLETE!' : 'WALLS DONE, ROOF NEXT'));
       T.rockLab.setText('ROCK \u00D7' + G.rock + (G.rock >= 6 ? ' \u2713' : ''));
       T.metalLab.setText('METAL \u00D7' + G.metal + (G.metal >= 4 ? ' \u2713' : ''));
@@ -671,6 +763,7 @@
     G.o2 = M.o2; G.health = M.health; G.transitioning = false;
     if (mode === 'gather') G.seaweed = 0; // quest counts 0 -> 12 with exactly 12 tufts
     G.buildOpen = (mode === 'build');
+    if (mode === 'build') { G.buildSel = 0; G.o2Tank = false; G.repel = false; }
     G.currentGot = 0; G.riding = false; G.safe = false; G.biteCd = 0;
     vel.x = 0; vel.y = 0;
     scene.add.image(640, 360, M.bg).setDepth(0).setDisplaySize(W, H);
@@ -682,13 +775,15 @@
     // like the kit (the old sprite's hands are open and never touch the torch).
     // 290x118 keeps the head the same screen size as the 280x100 swim sprite.
     var nightDiver = mode === 'night';
+    // v12: current-scene diver is 1.3x so he reads against the blue arrows
+    var curBig = (mode === 'current');
     diver = scene.add.image(start[0], start[1], nightDiver ? 'diver-night' : 'diver-swim').setDepth(10)
-      .setDisplaySize(nightDiver ? 290 : 280, nightDiver ? 118 : 100);
+      .setDisplaySize(nightDiver ? 290 : (curBig ? 364 : 280), nightDiver ? 118 : (curBig ? 130 : 100));
     diver.setTint(M.tint);
     diver.setFlipX(M.flip);
     diverTex = nightDiver ? 'diver-night' : 'diver-swim';
     // soft contact shadow under the diver
-    diverShadow = scene.add.image(start[0], start[1] + 52, 'shadow').setDepth(4).setDisplaySize(220, 42).setAlpha(0.3);
+    diverShadow = scene.add.image(start[0], start[1] + (curBig ? 62 : 52), 'shadow').setDepth(4).setDisplaySize(curBig ? 286 : 220, curBig ? 55 : 42).setAlpha(0.3);
     // ambient bubbles
     for (var i = 0; i < 10; i++) {
       var b = scene.add.image(Phaser.Math.Between(60, 1220), Phaser.Math.Between(200, 650), 'bubble')
@@ -729,7 +824,12 @@
       ['item-rock', 1080, 590, 70, 65, 'rock'], ['item-rock', 430, 610, 70, 65, 'rock'],
       ['item-metal', 350, 560, 80, 48, 'metal'], ['item-metal', 760, 640, 80, 48, 'metal'],
       ['item-metal', 980, 560, 80, 48, 'metal'], ['item-metal', 520, 640, 80, 48, 'metal'],
-      ['item-rope', 420, 580, 80, 54, 'rope'], ['item-rope', 850, 580, 80, 54, 'rope']
+      ['item-rope', 420, 580, 80, 54, 'rope'], ['item-rope', 850, 580, 80, 54, 'rope'],
+      // v12: extra metal/rope on the right sand so the 2 new menu items can
+      // be built in the same run as the shelter (8 metal / 3 rope total)
+      ['item-metal', 1170, 560, 80, 48, 'metal'], ['item-metal', 1210, 650, 80, 48, 'metal'],
+      ['item-metal', 1000, 670, 80, 48, 'metal'], ['item-metal', 860, 690, 80, 48, 'metal'],
+      ['item-rope', 1120, 670, 80, 54, 'rope']
     ];
     spots.forEach(function (s) { addItem(s[0], s[1], s[2], s[3], s[4], s[5], null); });
     refreshBuildPanel();
@@ -757,10 +857,12 @@
       ['item-barrel', 1080, 600, 66, 78, 'currentItem']
     ];
     spots.forEach(function (s) { addItem(s[0], s[1], s[2], s[3], s[4], s[5], '[E] GRAB'); });
-    for (var i = 0; i < 9; i++) {
+    // v12: fewer, smaller, fainter code-drawn flow arrows (9 -> 6, 54px ->
+    // 46px, alpha 0.6 -> 0.38) so the bigger diver reads in the channel
+    for (var i = 0; i < 6; i++) {
       var a = scene.add.text(Phaser.Math.Between(240, 1180), Phaser.Math.Between(180, 620), '\u2192',
-        { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '54px', fontStyle: 'bold', color: '#37e8ff' })
-        .setDepth(3).setAlpha(0.6);
+        { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '46px', fontStyle: 'bold', color: '#37e8ff' })
+        .setDepth(3).setAlpha(0.38);
       arrows.push(a);
       scene.tweens.add({ targets: a, x: a.x + 160, alpha: 0.2, duration: Phaser.Math.Between(1800, 3000), repeat: -1,
         onRepeat: function (tw, t) { t.x = Phaser.Math.Between(240, 500); } });
@@ -886,17 +988,13 @@
     if (G.mode === 'title' || G.mode === 'victory' || G.mode === 'gameover') return;
     if (G.mode === 'build') {
       var nearShelter = dist(diver.x, diver.y, 640, 470) < 260;
-      if (nearShelter && G.rock >= 6 && G.metal >= 4 && G.rope >= 2 && G.shelter < 3) {
-        G.shelter = 3; G.rock -= 6; G.metal -= 4; G.rope -= 2;
-        G.o2 = Math.min(100, G.o2 + 25);
-        sfx('build');
-        toast('AIR SHELTER COMPLETE! +25% OXYGEN \u2014 air pocket restored');
-        refreshBuildPanel();
-        G.transitioning = true;
-        scene.time.delayedCall(1200, function () { nextMode(); });
-        return;
+      if (nearShelter) {
+        // shelter already complete + selected: refill, as before
+        if (G.shelter >= 3 && G.buildSel === 0) { G.o2 = Math.min(100, G.o2 + 15); toast('Air pocket: +15% OXYGEN'); return; }
+        if (buildSelected()) return;
+        // not built (missing mats / already built — buildSelected toasted
+        // why): fall through to collect, as the old code did
       }
-      if (nearShelter && G.shelter >= 3) { G.o2 = Math.min(100, G.o2 + 15); toast('Air pocket: +15% OXYGEN'); return; }
     }
     var it = nearestItem();
     if (it) collect(it);
@@ -1002,18 +1100,21 @@
       // the torch ~30 deg against the level beam to the shark in the opening frame.
       diver.setAngle((flip ? -12 : 12) + clamp(vel.y * 0.06, -8, 8));
     } else if (near) {
-      setDiverPose('diver-reach', 190, 200, flip);
+      var rs = (G.mode === 'current') ? 1.3 : 1; // v12: bigger diver in the current
+      setDiverPose('diver-reach', 190 * rs, 200 * rs, flip);
       diver.setAngle(clamp(vel.y * 0.06, -14, 14));
     } else {
-      setDiverPose('diver-swim', 280, 100, flip);
+      var ss = (G.mode === 'current') ? 1.3 : 1; // v12: bigger diver in the current
+      setDiverPose('diver-swim', 280 * ss, 100 * ss, flip);
       // kit pose (SS1): diagonal — one fin kicked up, body ~30° nose-up
       var base = (G.mode === 'gather') ? (flip ? -30 : 30) : 0;
       diver.setAngle(base + clamp(vel.y * 0.06, -8, 8));
     }
     // contact shadow follows the diver
-    if (diverShadow) { diverShadow.x = diver.x; diverShadow.y = diver.y + 52; diverShadow.setAlpha(diverTex === 'diver-stand' ? 0.4 : 0.3); }
+    if (diverShadow) { diverShadow.x = diver.x; diverShadow.y = diver.y + (G.mode === 'current' ? 62 : 52); diverShadow.setAlpha(diverTex === 'diver-stand' ? 0.4 : 0.3); }
     // oxygen / hunger / depth
     var drain = 0.22 + (fast ? 0.45 : 0) + (G.mode === 'night' ? 0.1 : 0);
+    if (G.o2Tank) drain *= 0.7; // v12: Oxygen Tank — drain 30% slower
     if (G.mode === 'build' && dist(diver.x, diver.y, 640, 470) < 200 && G.shelter >= 3) drain = -0.9;
     G.o2 = clamp(G.o2 - drain * dt, 0, 100);
     G.hunger = clamp(G.hunger - 0.12 * dt, 0, 100);
@@ -1035,6 +1136,7 @@
       // gap (~800 px) reads DIST 12m, so the HUD still says ~13m at entry
       G.sharkDist = d / 62;
       var spd = 100 + (G.o2 < 20 ? 20 : 0);
+      if (G.repel) spd *= 0.6; // v12: Shark Repellent — hunts 40% slower
       shark.x += dx / d * spd * dt; shark.y += dy / d * spd * dt * 0.7;
       shark.setFlipX(shark.x > diver.x ? false : true);
       shark.setAngle(clamp(dy * 0.05, -10, 10));
@@ -1162,8 +1264,8 @@
     // y=584 in other scenes so it clears the taller hotbar, panel top y=610)
     promptTxt.setY(G.mode === 'build' ? 168 : 584);
     if (near) promptTxt.setText('[E] ' + near.kind.toUpperCase());
-    else if (G.mode === 'build' && dist(diver.x, diver.y, 640, 470) < 260 && G.shelter < 3 && G.rock >= 6 && G.metal >= 4 && G.rope >= 2)
-      promptTxt.setText('[E] BUILD THE ROOF!');
+    else if (G.mode === 'build' && dist(diver.x, diver.y, 640, 470) < 260 && !isBuilt(BUILD_ITEMS[G.buildSel].key) && canAfford(BUILD_ITEMS[G.buildSel]))
+      promptTxt.setText('[E] BUILD ' + BUILD_ITEMS[G.buildSel].name + '!');
     else promptTxt.setText('');
     if (G.msgT > 0) { G.msgT -= dt; if (G.msgT <= 0) toastTxt.setText(''); }
     drawHUD();
