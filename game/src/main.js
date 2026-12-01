@@ -388,6 +388,9 @@
     B.hp = reg('build', makeText(470, 76, 'HEALTH 90%', 20, '#9dffb0'));
     B.food = reg('build', makeText(470, 106, 'FOOD 12/30', 20, '#ffe9b0'));
     reg('build', makeText(1030, 24, '12:34 \u2014 DAY 3', 20, '#ffffff'));
+    // v13: night countdown chip (build 12:34, night 21:47 -> 9h 13m to night)
+    B.nightChip1 = reg('build', makeText(1098, 67, 'SHARK PATROLS AT NIGHT', 12, '#ff9a8a', 'center').setOrigin(0.5, 0));
+    B.nightChip2 = reg('build', makeText(1098, 85, 'NIGHT IN 9H 13M', 19, '#ffe27a', 'center').setOrigin(0.5, 0));
     // build menu (left panel) — v12: 3 craftable items, select with 1-3 / click
     reg('build', makeText(174, 194, 'BUILD MENU', 26, '#ffe27a', 'center').setOrigin(0.5, 0));
     B.rowTitle = []; B.rowCost = []; B.rowFx = []; B.rowHave = [];
@@ -558,6 +561,9 @@
       bar(g, 40, 62, 200, 20, G.o2 / 100, G.o2 > 40 ? 0x2ee6c8 : 0xffb020);
       panel(g, 440, 64, 300, 84, 0x06283a, 0.85, 0x2a6a86);
       panel(g, 1010, 14, 254, 40, 0x06283a, 0.85, 0x2a6a86);
+      // v13: night countdown chip — under the clock, right of the
+      // health/food panel, clear of the compass (x 1202+) and the shark
+      panel(g, 1000, 60, 196, 58, 0x06283a, 0.9, 0xffd76a);
       // compass circle
       g.fillStyle(0x0a3547, 1); g.fillCircle(1232, 96, 30);
       g.lineStyle(2, 0x6ec6e0, 1); g.strokeCircle(1232, 96, 30);
@@ -812,6 +818,16 @@
     props.push(sh);
     var tr = scene.add.image(1010, 430, 'trap').setDepth(4).setDisplaySize(240, 217);
     props.push(tr);
+    // v13: distant shark silhouette patrolling the open water behind the
+    // dome — far, dim, purely decorative (no AI, no damage, no collision).
+    // Depth 2 (below dome depth 4 / diver depth 10), alpha 0.42, slow
+    // drift in the empty upper-right water; never covers HUD, panel,
+    // diver, dome, trap or toast. Faces its direction of travel.
+    var bgShark = scene.add.image(1080, 185, 'shark-half').setDepth(2).setDisplaySize(210, 108).setAlpha(0.42);
+    props.push(bgShark);
+    scene.tweens.add({ targets: bgShark, x: 985, y: 200, duration: 16000, yoyo: true, repeat: -1, ease: 'Sine.inOut',
+      onYoyo: function (tw, t) { t.setFlipX(true); },
+      onRepeat: function (tw, t) { t.setFlipX(false); } });
     // labelled material piles on the sand (decorative; counts are live in the HUD)
     var rp = scene.add.image(400, 600, 'item-rock').setDepth(4).setDisplaySize(84, 78);
     var mp = scene.add.image(486, 640, 'item-metal').setDepth(4).setDisplaySize(96, 58);
