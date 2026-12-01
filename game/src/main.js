@@ -1060,9 +1060,15 @@
       // lens centre native (26, 496), sprite centre (942.5, 382.5) -> forward
       // d = 141 px, across q = +17.5 px (below the centreline, in front of the
       // chest, like the kit). Rotated by the live angle, mirrored by flipX.
+      // v10 FIX: the forward offset is fx * +141, NOT fx * -141. The native
+      // sprite faces LEFT, so the lens sits 141 px FORWARD of centre; flipX
+      // mirrors it (facing right -> +141, facing left -> -141). v9 used -141,
+      // which put the lens 141 px BEHIND the diver (at the tail) — the cone
+      // then started at the tail and sloped down-right, ending below-left of
+      // the shark's head instead of on it (Rendi caught this 1 Dec).
       var cosA = Math.cos(ang), sinA = Math.sin(ang);
-      var tx = diver.x + (fx * -141) * cosA - 17.5 * sinA;
-      var ty = diver.y + (fx * -141) * sinA + 17.5 * cosA; // torch lens = beam origin
+      var tx = diver.x + (fx * 141) * cosA - 17.5 * sinA;
+      var ty = diver.y + (fx * 141) * sinA + 17.5 * cosA; // torch lens = beam origin
       if (flashlight) { flashlight.clear(); } // v9: torch is in the sprite — nothing drawn in code
       if (grip) { grip.clear(); } // v9: grip is in the sprite — nothing drawn in code
       if (flashCone) {
