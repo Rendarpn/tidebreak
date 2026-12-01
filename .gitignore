@@ -19,3 +19,4 @@ patch10*.py
 refactor_kit.py
 set-v*.png
 tidebreak_*.py
+!tools/*.py
