@@ -157,3 +157,32 @@ Game selesai + terverifikasi. Phaser 3.80.1 vendored, 4 adegan DAY 3 playable
 (build → gather → current → night → victory), 0 console error, playtest penuh
 Playwright lolos. Detail + kekurangan + keputusan Rendi: BUILD-REPORT.md.
 Repo: https://github.com/Rendarpn/tidebreak (dibuat, push menyusul di bawah).
+
+## POLISH — 1 Des 2026 ~18:10 WIB (perintah Rendi "Perbaiki semua", 17:44 WIB)
+Semua cacat zoom diperbaiki (21 item, 4 adegan + global), diverifikasi playtest
+penuh Playwright build → gather → current → night → victory, 0 console error.
+- BUILD: teks fish-trap masuk panel (panel 410px, segmen progres pindah y=560);
+  header AIR SHELTER bersih (teks cokelat tua tanpa stroke tebal); prompt duplikat
+  "Need ROCK..." dihapus (hanya "[E] BUILD THE ROOF!" saat siap).
+- GATHER: MAP berdetail karang (pink/oranye/hijau/ungu + pasir + batu); label kepiting
+  jadi badge emas "[E]" di atas cincin glow (ring 0.95x); pose penyelam DIAGONAL
+  ±30° seperti kit; footer naik ke y=696.
+- CURRENT: toast duplikat "RIDE THE CURRENT" dihapus (toast jadi "Grab 3 items in
+  the flow!"); penyelam pindah ke tengah (600,380); mini-map detail channel/batu/
+  lumut + panah arus + marker EXIT emas; box STRONG CURRENT dilebarkan (470..870).
+- NIGHT: bulan putih menyala (disc r=34 + halo + kolom cahaya); chip SHARK NEARBY
+  ikut hiu, melayang di atas kepala (tidak menutupi punggung); cone senter padat
+  (90 plankton + 3 lapis + hotspot); rute kabur putus-putus terang (8 dash, glow);
+  radar berisi peta daratan + islet + marker safe; SAFE ZONE cincin ganda terang.
+- GLOBAL: hotbar membesar di semua adegan (slot 80x58, ikon 72x46, count 21px);
+  suara: ambience pad bawah air (pad 55/82.5 Hz + LFO + blip gelembung) gantikan
+  beep polos; toast/prompt digeser (y=588/584) supaya bersih dari hotbar.
+- TEMUAN BONUS: overlay gelap layar judul (0x03101d 55%) tidak pernah dihancurkan
+  sejak v1 — SEMUA adegan jadi ~55% lebih gelap, bulan jadi abu-abu. Diperbaiki
+  (titleOverlay + endOverlay kini dihancurkan di clearSceneObjects); kecerahan
+  adegan kembali seperti plate lukisan (pixel bulan 117 → 249).
+- Screenshot baru q80 (q85 = 275 KB di 2-gather, melebihi cap dossier 256 KB;
+  q80 tertinggi yang muat semua: 215/254/235/164 KB). Dossier OK (exit 0).
+- Evidence: docs/evidence/ (montage + 4 compare full/300px + 4 gameplay 300px +
+  5-victory.jpg). screenshots/ hanya berisi 4 file dossier.
+- BELUM SUBMIT — menunggu gas Rendi.

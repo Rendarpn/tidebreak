@@ -46,14 +46,16 @@ try:
         pg.keyboard.press("Enter")
         pg.wait_for_timeout(2200)
         print("build entry:", st())
-        # real swim proof: hold D briefly
-        pg.keyboard.down("d"); pg.wait_for_timeout(600); pg.keyboard.up("d")
-        pg.screenshot(path=f"{OUT}/1-build.jpg", type="jpeg", quality=85)
-        # collect all 12 materials with real E presses
+        # collect all 12 materials with real E presses (hotbar then shows x6/x4/x2 like the kit)
         for (x, y) in [(200,600),(300,630),(880,620),(180,540),(1080,590),(430,610),
                        (350,560),(760,640),(980,560),(520,640),(420,580),(850,580)]:
             collect_at(x, y)
         print("after materials:", st())
+        # stand in the shelter (stand pose, BUILD READY) for the shot, then build
+        pg.evaluate("window.__tidebreak.tp(600,440)")
+        pg.evaluate("window.__tidebreak.state.msgT = 0.01")
+        pg.wait_for_timeout(400)
+        pg.screenshot(path=f"{OUT}/1-build.jpg", type="jpeg", quality=85)
         # go to shelter, press E to build roof
         collect_at(640, 470)
         pg.keyboard.press("e"); pg.wait_for_timeout(400)
@@ -62,8 +64,18 @@ try:
 
         # --- GATHER ---
         print("gather entry:", st())
-        pg.keyboard.down("a"); pg.wait_for_timeout(500); pg.keyboard.up("a")
-        pg.keyboard.down("w"); pg.wait_for_timeout(400); pg.keyboard.up("w")
+        # collect 11/12 first so the shot shows real progress (kit: 12/12)
+        for (x, y) in [(420,480),(520,560),(760,470),(880,560),(1010,480),(300,420),
+                       (620,590),(1120,560),(180,520),(700,420),(940,640)]:
+            collect_at(x, y)
+        print("after 11 seaweed:", st())
+        # re-centre + swim right/up so the diver faces right, diagonal like the kit
+        pg.evaluate("window.__tidebreak.tp(640,330)")
+        pg.wait_for_timeout(150)
+        pg.keyboard.down("d"); pg.wait_for_timeout(500); pg.keyboard.up("d")
+        pg.keyboard.down("w"); pg.wait_for_timeout(300); pg.keyboard.up("w")
+        pg.evaluate("window.__tidebreak.state.msgT = 0.01")
+        pg.wait_for_timeout(150)
         pg.screenshot(path=f"{OUT}/2-gather.jpg", type="jpeg", quality=85)
         for _round in range(2):
             for (x, y) in [(420,480),(520,560),(760,470),(880,560),(1010,480),(300,420),
