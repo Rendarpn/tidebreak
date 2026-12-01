@@ -100,7 +100,7 @@
 
   var scene, diver, diverTex = '', diverShadow, shark, sharkTex = '', items = [], rings = [], arrows = [], bubblesFx = [], props = [];
   var hud = {}, buildPanel = null, promptTxt = null, toastTxt = null, transTxt = null, grain = null;
-  var keys, cursors, safeZone, escapeLine, radar, flashCone, vign, titleUI = null, titleOverlay = null, endUI = null, endOverlay = null;
+  var keys, cursors, safeZone, escapeLine, radar, flashCone, flashlight, vign, titleUI = null, titleOverlay = null, endUI = null, endOverlay = null;
   var vel = { x: 0, y: 0 };
   var diverHome = { x: 640, y: 360 };
   var trapLabel = null;
@@ -585,6 +585,7 @@
     showHUD(null);
     if (buildPanel) { buildPanel.destroy(); buildPanel = null; }
     if (flashCone) { flashCone.destroy(); flashCone = null; }
+    if (flashlight) { flashlight.destroy(); flashlight = null; }
     if (radar) { radar.destroy(); radar = null; }
     var endOverlayG = scene.add.graphics().setDepth(30);
     endOverlayG.fillStyle(win ? 0x03281a : 0x28060a, 0.72); endOverlayG.fillRect(0, 0, W, H);
@@ -616,6 +617,7 @@
     if (safeZone) { safeZone.destroy(); safeZone = null; }
     if (escapeLine) { escapeLine.destroy(); escapeLine = null; }
     if (flashCone) { flashCone.destroy(); flashCone = null; }
+    if (flashlight) { flashlight.destroy(); flashlight = null; }
     if (radar) { radar.destroy(); radar = null; }
     if (buildPanel) { buildPanel.destroy(); buildPanel = null; }
     if (titleUI) { titleUI.destroy(); titleUI = null; }
@@ -668,7 +670,7 @@
     vel.x = 0; vel.y = 0;
     scene.add.image(640, 360, M.bg).setDepth(0).setDisplaySize(W, H);
     // diver (one canonical sprite set, all scenes; faces LEFT natively)
-    var start = { build: [600, 440], gather: [640, 330], current: [600, 380], night: [330, 360] }[mode];
+    var start = { build: [600, 440], gather: [640, 330], current: [600, 380], night: [210, 390] }[mode];
     diverHome = { x: start[0], y: start[1] };
     G.depthHome = start[1]; // depth reads the kit value at the scene start position
     diver = scene.add.image(start[0], start[1], 'diver-swim').setDepth(10).setDisplaySize(280, 100);
@@ -757,20 +759,42 @@
   }
 
   function setupNight() {
-    // bright white glowing moon over the plate's grey disc + light column down
+    // MOON v4: a real moon, not a bare bulb — pale blue-grey disc, soft
+    // craters, feathered edge + natural halo, still bright. Drawn over the
+    // plate's grey disc.
     var mg = scene.add.graphics().setDepth(2);
-    mg.fillStyle(0xffffff, 0.05); mg.fillCircle(442, 62, 120);
-    mg.fillStyle(0xffffff, 0.09); mg.fillCircle(442, 62, 85);
-    mg.fillStyle(0xffffff, 0.18); mg.fillCircle(442, 62, 58);
-    mg.fillStyle(0xffffff, 0.04); mg.fillRect(402, 100, 80, 420);
-    mg.fillStyle(0xffffff, 0.06); mg.fillRect(420, 100, 44, 420);
-    mg.fillStyle(0xffffff, 0.85); mg.fillCircle(442, 62, 42);
-    mg.fillStyle(0xffffff, 1.0); mg.fillCircle(442, 62, 34);
+    // natural halo: wide, feathered, no hard ring
+    mg.fillStyle(0xdfeaf5, 0.03); mg.fillCircle(442, 62, 170);
+    mg.fillStyle(0xdfeaf5, 0.05); mg.fillCircle(442, 62, 130);
+    mg.fillStyle(0xe6eef6, 0.08); mg.fillCircle(442, 62, 100);
+    mg.fillStyle(0xeef3f8, 0.14); mg.fillCircle(442, 62, 72);
+    // bright, wide moonlight column down to the seabed (kit: broad + bright)
+    mg.fillStyle(0xffffff, 0.07); mg.fillRect(372, 100, 140, 560);
+    mg.fillStyle(0xffffff, 0.10); mg.fillRect(402, 100, 80, 560);
+    mg.fillStyle(0xffffff, 0.12); mg.fillRect(420, 100, 44, 560);
+    // soft outer edge, then the pale blue-grey disc
+    mg.fillStyle(0xe6edf4, 0.35); mg.fillCircle(442, 62, 46);
+    mg.fillStyle(0xe9eff5, 1.0); mg.fillCircle(442, 62, 42);
+    mg.fillStyle(0xf4f8fb, 0.95); mg.fillCircle(442, 62, 34);
+    // faint craters (soft blue-grey maria) — just enough to read as a moon
+    mg.fillStyle(0xb7c2cf, 0.45); mg.fillCircle(428, 54, 7);
+    mg.fillStyle(0xaeb9c6, 0.40); mg.fillCircle(452, 48, 5);
+    mg.fillStyle(0xb7c2cf, 0.38); mg.fillCircle(458, 72, 8);
+    mg.fillStyle(0xc3ccd6, 0.40); mg.fillCircle(436, 76, 5);
+    mg.fillStyle(0xaeb9c6, 0.32); mg.fillCircle(444, 64, 4);
+    mg.fillStyle(0xc3ccd6, 0.35); mg.fillCircle(422, 68, 4);
+    // soft upper-left highlight so the disc is bright but not flat white
+    mg.fillStyle(0xffffff, 0.28); mg.fillCircle(434, 52, 16);
     props.push(mg);
-    // flashlight cone from the diver (depth 11: washes OVER the shark like the kit)
-    flashCone = scene.add.graphics().setDepth(11);
-    // shark (blue-grey, glowing eye) — starts right, hunts the diver
-    shark = scene.add.image(720, 360, 'shark-open').setDepth(9).setDisplaySize(460, 230);
+    // flashlight cone from the diver's hand (depth 8: UNDER the shark, so
+    // the beam can never wash over / hide the shark's body — it ends at
+    // its nose, like the kit)
+    flashCone = scene.add.graphics().setDepth(8);
+    // the flashlight itself, held in the diver's outstretched hand (depth 11)
+    flashlight = scene.add.graphics().setDepth(11);
+    // shark (blue-grey, glowing orange eye — KEPT as-is per Rendi) — starts
+    // far right so the beam spans the gap to the diver, like the kit
+    shark = scene.add.image(1010, 370, 'shark-open').setDepth(9).setDisplaySize(460, 230);
     shark.setFlipX(false); // sprite faces left natively
     sharkTex = 'shark-open';
     // safe zone (bottom-left) + dashed escape route — bright, pulsing, hard to miss
@@ -816,11 +840,14 @@
       props.push(j);
       scene.tweens.add({ targets: j, y: p[1] - 18, duration: 2000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     });
-    // dense plankton motes for the flashlight cone (offsets from the diver;
-    // vertical spread grows with distance so motes stay inside the beam)
-    for (var pi = 0; pi < 90; pi++) {
-      var pdx = 60 + Phaser.Math.Between(0, 460);
-      plankton.push({ dx: pdx, dy: Phaser.Math.Between(-95, 95) * pdx / 520, r: (pi % 9 === 0) ? Phaser.Math.Between(4, 5) : Phaser.Math.Between(1, 3) });
+    // dense plankton motes for the flashlight cone: each mote stores its
+    // fraction along the beam (t) + lateral fraction (s), so motes stay
+    // inside the beam as it shortens to the shark's nose; spread grows
+    // with distance, like the kit's wide volumetric cone
+    plankton = [];
+    for (var pi = 0; pi < 150; pi++) {
+      plankton.push({ t: 0.08 + Math.random() * 0.9, s: (Math.random() * 2 - 1) * 0.92,
+        r: (pi % 9 === 0) ? Phaser.Math.Between(4, 5) : Phaser.Math.Between(1, 3) });
     }
     sfx('alarm');
     toast('SHARK NEARBY 12M \u2014 GET TO THE SAFE ZONE!');
@@ -972,44 +999,90 @@
       G.trapTimer += dt;
       if (G.trapTimer > 8) { G.trapTimer = 0; G.trapFish++; G.fish++; toast('Fish trap: +1 FISH'); }
     }
-    // shark AI (night)
+    // shark AI (night) — slower hunt (100 vs 165) so the kit's wide gap
+    // between diver and shark survives the opening seconds
     if (G.mode === 'night' && shark) {
       var dx = diver.x - shark.x, dy = diver.y - shark.y;
       var d = Math.hypot(dx, dy) || 1;
-      G.sharkDist = d / 28;
-      var spd = 165 + (G.o2 < 20 ? 25 : 0);
+      // px-to-metre scale matched to the kit frame: the kit's diver-to-shark
+      // gap (~800 px) reads DIST 12m, so the HUD still says ~13m at entry
+      G.sharkDist = d / 62;
+      var spd = 100 + (G.o2 < 20 ? 20 : 0);
       shark.x += dx / d * spd * dt; shark.y += dy / d * spd * dt * 0.7;
       shark.setFlipX(shark.x > diver.x ? false : true);
       shark.setAngle(clamp(dy * 0.05, -10, 10));
       // mouth opens wide when close
       var wantTex = d < 260 ? 'shark-open' : 'shark-half';
       if (sharkTex !== wantTex) { sharkTex = wantTex; shark.setTexture(wantTex); shark.setDisplaySize(460, 230); }
+      // --- flashlight + cone, v4: the beam comes from the torch in the
+      // diver's hand and ENDS at the shark's nose (never from the shark's
+      // eye, never over its body). The diver's body stays diagonal like
+      // the kit, but the torch aims at the shark, so the beam runs level.
+      var ang = diver.angle * Math.PI / 180;
+      var fx = diver.flipX ? 1 : -1;
+      // body forward unit (sprite faces left natively; flipX mirrors it)
+      var fux = fx * Math.cos(ang), fuy = fx * Math.sin(ang);
+      // hand: outstretched arms end ~112 px ahead of the diver's centre
+      var hx = diver.x + fux * 112, hy = diver.y + fuy * 112 - 6;
+      // shark's nose (sprite faces left; flipX mirrors it)
+      var noseX = shark.x + (shark.flipX ? 230 : -230), noseY = shark.y;
+      // aim the torch at the shark when it is ahead, else along the body
+      var aimX = noseX - hx, aimY = noseY - hy;
+      var aimLen = Math.hypot(aimX, aimY) || 1;
+      var ahead = aimX * fux + aimY * fuy > 0;
+      var aux = ahead ? aimX / aimLen : fux, auy = ahead ? aimY / aimLen : fuy;
+      var apx = -auy, apy = aux; // perpendicular, for beam width + torch body
+      var beamLen = ahead ? clamp(aimLen + 10, 120, 560) : 480;
+      var tx = hx + aux * 36, ty = hy + auy * 36; // torch lens = beam origin
+      if (flashlight) {
+        // yellow cylinder torch in the diver's hand, lens glowing at the tip
+        flashlight.clear();
+        var bx = hx + apx * 9, by = hy + apy * 9, cx = hx - apx * 9, cy = hy - apy * 9;
+        var ex = tx + apx * 10, ey = ty + apy * 10, gx = tx - apx * 10, gy = ty - apy * 10;
+        flashlight.fillStyle(0x1a1a1a, 1); // dark outline
+        flashlight.fillPoints([{ x: bx, y: by }, { x: ex, y: ey }, { x: gx, y: gy }, { x: cx, y: cy }], true);
+        flashlight.fillStyle(0xd8a018, 1); // yellow body
+        flashlight.fillPoints([
+          { x: hx + apx * 7, y: hy + apy * 7 }, { x: tx + apx * 8, y: ty + apy * 8 },
+          { x: tx - apx * 8, y: ty - apy * 8 }, { x: hx - apx * 7, y: hy - apy * 7 }], true);
+        flashlight.lineStyle(3, 0x1a1a1a, 1); // grip bands
+        flashlight.lineBetween(hx + aux * 10 + apx * 8, hy + auy * 10 + apy * 8, hx + aux * 10 - apx * 8, hy + auy * 10 - apy * 8);
+        flashlight.lineBetween(hx + aux * 24 + apx * 8, hy + auy * 24 + apy * 8, hx + aux * 24 - apx * 8, hy + auy * 24 - apy * 8);
+        flashlight.fillStyle(0xfff6c8, 0.35); flashlight.fillCircle(tx, ty, 14); // lens glow
+        flashlight.fillStyle(0xfffbe0, 1); flashlight.fillCircle(tx, ty, 7); // bright lens
+      }
       if (flashCone) {
-        // dense volumetric cone in the direction the diver faces, full of plankton
-        var fx = diver.flipX ? 1 : -1;
-        var cx0 = diver.x + 100 * fx, cx1 = diver.x + 520 * fx;
+        // wide, volumetric beam: soft outer wash + main beam + hot core,
+        // with a blurred far edge (pale discs) instead of a hard triangle
         flashCone.clear();
-        flashCone.fillStyle(0xffd76a, 0.26);
-        flashCone.fillTriangle(cx0, diver.y, cx1, diver.y - 95, cx1, diver.y + 95);
-        flashCone.fillStyle(0xffe9a0, 0.32);
-        flashCone.fillTriangle(cx0, diver.y, cx1 - 110 * fx, diver.y - 55, cx1 - 110 * fx, diver.y + 55);
-        flashCone.fillStyle(0xfff3c0, 0.30);
-        flashCone.fillTriangle(cx0, diver.y, cx1 - 240 * fx, diver.y - 28, cx1 - 240 * fx, diver.y + 28);
-        flashCone.fillStyle(0xfff6c8, 0.9);
-        flashCone.fillCircle(cx0, diver.y, 10);
+        var coneTri = function (color, alpha, len, half) {
+          var exx = tx + aux * len, eyy = ty + auy * len;
+          flashCone.fillStyle(color, alpha);
+          flashCone.fillTriangle(tx, ty, exx + apx * half, eyy + apy * half, exx - apx * half, eyy - apy * half);
+        };
+        coneTri(0xffd76a, 0.10, beamLen, 175);
+        coneTri(0xffd76a, 0.22, beamLen, 150);
+        coneTri(0xffe9a0, 0.30, beamLen * 0.82, 95);
+        coneTri(0xfff3c0, 0.30, beamLen * 0.60, 48);
+        var farX = tx + aux * beamLen, farY = ty + auy * beamLen;
+        flashCone.fillStyle(0xffe9a0, 0.10); flashCone.fillCircle(farX, farY, 60);
+        flashCone.fillStyle(0xffe9a0, 0.12); flashCone.fillCircle(farX - aux * 22, farY - auy * 22, 48);
+        flashCone.fillStyle(0xfff6c8, 0.9); flashCone.fillCircle(tx, ty, 10);
+        // dense plankton motes, placed inside the beam from their t/s fractions
         flashCone.fillStyle(0xffe27a, 0.85);
         plankton.forEach(function (pt) {
-          flashCone.fillCircle(diver.x + pt.dx * fx, diver.y + pt.dy, pt.r);
+          var pd = pt.t * beamLen, pw = 140 * pt.t * pt.s;
+          flashCone.fillCircle(tx + aux * pd + apx * pw, ty + auy * pd + apy * pw, pt.r);
         });
       }
       if (escapeLine) {
-        // bright dashed escape route: soft glow pass + bright core + arrowhead
+        // thick dashed escape route (kit: bold dashes + clear arrowhead)
         escapeLine.clear();
-        var steps = 8;
+        var steps = 10;
         for (var pass = 0; pass < 2; pass++) {
-          escapeLine.lineStyle(pass === 0 ? 12 : 6, pass === 0 ? 0x37e05a : 0x9dffb0, pass === 0 ? 0.5 : 1);
+          escapeLine.lineStyle(pass === 0 ? 18 : 10, pass === 0 ? 0x37e05a : 0x9dffb0, pass === 0 ? 0.45 : 1);
           for (var i = 0; i < steps; i++) {
-            var t0 = i / steps, t1 = (i + 0.62) / steps;
+            var t0 = i / steps, t1 = (i + 0.66) / steps;
             escapeLine.lineBetween(
               diver.x + (150 - diver.x) * t0, diver.y + (600 - diver.y) * t0,
               diver.x + (150 - diver.x) * t1, diver.y + (600 - diver.y) * t1);
@@ -1017,8 +1090,11 @@
         }
         var edx = 150 - diver.x, edy = 600 - diver.y, elen = Math.hypot(edx, edy) || 1;
         var eux = edx / elen, euy = edy / elen;
+        // arrowhead sits just OUTSIDE the safe-zone ring, pointing into it
+        // (at the centre it would hide behind the zone's own fill)
+        var ahx = 150 - eux * 102, ahy = 600 - euy * 102;
         escapeLine.fillStyle(0x37e05a, 1);
-        escapeLine.fillTriangle(150, 600, 150 - eux * 20 - euy * 9, 600 - euy * 20 + eux * 9, 150 - eux * 20 + euy * 9, 600 - euy * 20 - eux * 9);
+        escapeLine.fillTriangle(ahx, ahy, ahx - eux * 32 - euy * 15, ahy - euy * 32 + eux * 15, ahx - eux * 32 + euy * 15, ahy - euy * 32 - eux * 15);
       }
       if (radar) {
         radar.youDot.setPosition(1150 + (diver.x - 640) / 640 * 55, 610 + (diver.y - 360) / 360 * 55);
