@@ -1,0 +1,32 @@
+title ok, __tidebreak: True
+build entry: {'m': 'build', 'ps': 0.08333333333333331, 'o2': 74.9816666666667, 'hp': 90, 'sw': 3, 'fish': 3, 'rock': 0, 'metal': 0, 'rope': 0, 'got': 0, 'dist': 12, 'speed': 0, 'shelter': 2, 'sel': 0, 'o2tank': False, 'repel': False}
+after materials: {'m': 'build', 'ps': 0.8999999999999986, 'o2': 74.80200000000033, 'hp': 90, 'sw': 3, 'fish': 3, 'rock': 6, 'metal': 8, 'rope': 3, 'got': 0, 'dist': 12, 'speed': 0, 'shelter': 2, 'sel': 0, 'o2tank': False, 'repel': False}
+PASS materials 6 rock / 8 metal / 3 rope
+PASS click row 3 selects repel (sel==2)
+PASS key 2 selects o2 tank (sel==1)
+after o2 tank build: {'m': 'build', 'ps': 1.2333333333333307, 'o2': 79.98753333333333, 'hp': 90, 'sw': 3, 'fish': 3, 'rock': 6, 'metal': 6, 'rope': 2, 'got': 0, 'dist': 12, 'speed': 0, 'shelter': 2, 'sel': 1, 'o2tank': True, 'repel': False}
+PASS o2 tank built (flag, o2 50->80, metal 8->6, rope 3->2)
+o2 drain check: None/game-s over 0.00 game-s (tank expects ~0.154)
+FAIL o2 drain slowed (~0.10..0.20/game-s with tank)
+after repellent build: {'m': 'build', 'ps': 2.8999999999999915, 'o2': 79.7459, 'hp': 90, 'sw': 3, 'fish': 1, 'rock': 6, 'metal': 4, 'rope': 2, 'got': 0, 'dist': 12, 'speed': 0, 'shelter': 2, 'sel': 2, 'o2tank': True, 'repel': True}
+PASS repellent built (flag, fish 3->1, metal 6->4)
+PASS key 1 selects shelter (sel==0)
+after shelter build (button click): {'m': 'build', 'ps': 2.999999999999991, 'o2': 100, 'hp': 90, 'sw': 3, 'fish': 1, 'rock': 0, 'metal': 0, 'rope': 0, 'got': 0, 'dist': 12, 'speed': 0, 'shelter': 3, 'sel': 0, 'o2tank': True, 'repel': True}
+PASS shelter built (3/3, rock/metal/rope spent)
+wait gather: True mode: gather
+gather entry: {'m': 'gather', 'ps': 4.23333333333332, 'o2': 71.9923, 'hp': 92, 'sw': 0, 'fish': 1, 'rock': 0, 'metal': 0, 'rope': 0, 'got': 0, 'dist': 12, 'speed': 0, 'shelter': 3, 'sel': 0, 'o2tank': True, 'repel': True}
+after 11 seaweed: {'m': 'gather', 'ps': 4.749999999999985, 'o2': 71.91273333333334, 'hp': 92, 'sw': 11, 'fish': 1, 'rock': 0, 'metal': 0, 'rope': 0, 'got': 0, 'dist': 12, 'speed': 0, 'shelter': 3, 'sel': 0, 'o2tank': True, 'repel': True}
+after seaweed: {'m': 'gather', 'ps': 5.566666666666649, 'o2': 71.78696666666667, 'hp': 92, 'sw': 12, 'fish': 1, 'rock': 0, 'metal': 0, 'rope': 0, 'got': 0, 'dist': 12, 'speed': 0, 'shelter': 3, 'sel': 0, 'o2tank': True, 'repel': True}
+wait current: True mode: current
+current entry: {'m': 'current', 'ps': 6.766666666666644, 'o2': 63.9923, 'hp': 85, 'sw': 12, 'fish': 1, 'rock': 0, 'metal': 0, 'rope': 0, 'got': 0, 'dist': 12, 'speed': 2.5775216145772646, 'shelter': 3, 'sel': 0, 'o2tank': True, 'repel': True}
+after current items: {'m': 'current', 'ps': 7.08333333333331, 'o2': 63.943533333333335, 'hp': 85, 'sw': 12, 'fish': 1, 'rock': 0, 'metal': 0, 'rope': 0, 'got': 3, 'dist': 12, 'speed': 2.5775216145772646, 'shelter': 3, 'sel': 0, 'o2tank': True, 'repel': True}
+wait night: True mode: night
+night entry: {'m': 'night', 'ps': 8.299999999999988, 'o2': 33.98879999999999, 'hp': 78, 'sw': 12, 'fish': 1, 'rock': 0, 'metal': 0, 'rope': 0, 'got': 0, 'dist': 12.87500541816842, 'speed': 0, 'shelter': 3, 'sel': 0, 'o2tank': True, 'repel': True}
+repellent check: shark closes None m/game-s over 0.00 game-s (repel expects ~0.97, no-repel ~1.61)
+FAIL shark slower with repellent (0.6..1.3 m/game-s)
+after escape: {'m': 'victory', 'ps': 9.766666666666728, 'o2': 33.66026666666638, 'hp': 78, 'sw': 12, 'fish': 1, 'rock': 0, 'metal': 0, 'rope': 0, 'got': 0, 'dist': 13.239735808504095, 'speed': 4.974955763804411, 'shelter': 3, 'sel': 0, 'o2tank': True, 'repel': True} reached: True
+PASS VICTORY reached
+final mode: victory
+CONSOLE ERRORS: NONE
+V13 CHECKS: 8/10 pass
+screenshots in /home/hatch/workspace/makefun/tidebreak/docs/evidence/v13-verify/playtest

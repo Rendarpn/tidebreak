@@ -1,0 +1,6 @@
+5da18e3e62763791717bf1940c10883f7106209e83d4d469b572eea476373db0  docs/evidence/v14/control-v13/0-title.jpg
+a45e5391d567f7547134c420dbdf5e355dc2428cdf636fb0a5299200a0ead34e  docs/evidence/v14/control-v13/1-build.jpg
+fee56db92b5fc4100317bc531d847a5f839c30f9bd58ef0cfa701f8865c2df62  docs/evidence/v14/control-v13/2-gather.jpg
+42eb5bb7ebedc1cb5f6b224ec2005dcfe351da455cb5c42836c8c911f07e6de8  docs/evidence/v14/control-v13/3-current.jpg
+6990fdcf131e767d1e5736201a9009ae011b778ed502eaf9d2d87b26e9456e19  docs/evidence/v14/control-v13/4-night.jpg
+e7056c2dd18aa831eac6f80abbfffdb72ccd69f56acf25b38d5d62e57770e09b  docs/evidence/v14/control-v13/5-victory.jpg
