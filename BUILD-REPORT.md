@@ -75,8 +75,9 @@ keluarga visual dengan konsep (lihat compare-*.png).
   canyon berupa gumpalan gelap).
 
 ## File + repo
-- Repo: https://github.com/Rendarpn/tidebreak (dibuat + push dari workdir ini;
-  hanya file proyek game yang di-add, kit pulau + concepts/ TIDAK ikut).
+- Repo: https://github.com/Rendarpn/tidebreak — 2 commit ter-push:
+  `b8496df` (game + screenshots + docs) dan `2703d14` (tools/); branch main;
+  53 file. Hanya file proyek game yang di-add, kit pulau + concepts/ TIDAK ikut.
 - Struktur: LICENSE, README.md, main.ts, vendor/makefun-game.ts,
   game/index.html, game/src/main.js, game/vendor/phaser.min.js,
   game/assets/ (4 piringan + 13 sprite), screenshots/ (4 shot adegan),
