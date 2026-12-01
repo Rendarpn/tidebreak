@@ -125,6 +125,7 @@
     this.load.image('diver-swim', 'assets/diver-swim.png');
     this.load.image('diver-reach', 'assets/diver-reach.png');
     this.load.image('diver-stand', 'assets/diver-stand.png');
+    this.load.image('diver-night', 'assets/diver-night.png'); // v9: night-only diver (hands + torch painted in, like the kit)
     this.load.image('shark-open', 'assets/shark-open.png');
     this.load.image('shark-half', 'assets/shark-half.png');
     this.load.image('crab', 'assets/crab.png');
@@ -675,10 +676,15 @@
     var start = { build: [600, 440], gather: [640, 330], current: [600, 380], night: [210, 390] }[mode];
     diverHome = { x: start[0], y: start[1] };
     G.depthHome = start[1]; // depth reads the kit value at the scene start position
-    diver = scene.add.image(start[0], start[1], 'diver-swim').setDepth(10).setDisplaySize(280, 100);
+    // v9: night uses its own sprite — diver + both hands + torch painted as one,
+    // like the kit (the old sprite's hands are open and never touch the torch).
+    // 290x118 keeps the head the same screen size as the 280x100 swim sprite.
+    var nightDiver = mode === 'night';
+    diver = scene.add.image(start[0], start[1], nightDiver ? 'diver-night' : 'diver-swim').setDepth(10)
+      .setDisplaySize(nightDiver ? 290 : 280, nightDiver ? 118 : 100);
     diver.setTint(M.tint);
     diver.setFlipX(M.flip);
-    diverTex = 'diver-swim';
+    diverTex = nightDiver ? 'diver-night' : 'diver-swim';
     // soft contact shadow under the diver
     diverShadow = scene.add.image(start[0], start[1] + 52, 'shadow').setDepth(4).setDisplaySize(220, 42).setAlpha(0.3);
     // ambient bubbles
@@ -792,13 +798,11 @@
     // the beam can never wash over / hide the shark's body — it ends at
     // its nose, like the kit)
     flashCone = scene.add.graphics().setDepth(8);
-    // the flashlight itself, held in the diver's outstretched hand (depth 11)
+    // v9: NO code-drawn torch or grip in the night scene any more — both are
+    // painted into the diver-night sprite (hands + torch as one, like the kit).
+    // The graphics objects stay (cleared every frame) so the teardown code
+    // that destroys them keeps working untouched.
     flashlight = scene.add.graphics().setDepth(11);
-    // v5: the gripping fist OVER the torch (depth 12) — a closed glove fist
-    // wrapped around the torch body, fingers curled over its top edge, thumb
-    // under, yellow wrist cuff at the rear. Covers the sprite's open hands
-    // (v4: torch floated between two splayed open hands) so the torch is
-    // visibly HELD, like the kit (both hands on the torch).
     grip = scene.add.graphics().setDepth(12);
     // shark (blue-grey, glowing orange eye — KEPT as-is per Rendi) — starts
     // far right so the beam spans the gap to the diver, like the kit
@@ -984,13 +988,22 @@
     if (G.mode === 'build' && dist(diver.x, diver.y, 640, 470) < 260) {
       setDiverPose('diver-stand', 110, 270, true);
       diver.setAngle(0);
+    } else if (G.mode === 'night') {
+      // v9: night diver is its own sprite (hands + torch painted in, like the
+      // kit) — it must never fall back to swim/reach poses in this scene.
+      setDiverPose('diver-night', 290, 118, flip);
+      // kit SS2 diver swims near-horizontal ("sedikit diagonal"); the sprite
+      // already carries ~2 deg nose-up, so -12 deg here lands ~-14 deg total.
+      // v8 used -30 deg, but with a torch FIXED to the sprite that would kink
+      // the torch ~30 deg against the level beam to the shark in the opening frame.
+      diver.setAngle((flip ? -12 : 12) + clamp(vel.y * 0.06, -8, 8));
     } else if (near) {
       setDiverPose('diver-reach', 190, 200, flip);
       diver.setAngle(clamp(vel.y * 0.06, -14, 14));
     } else {
       setDiverPose('diver-swim', 280, 100, flip);
-      // kit pose (SS1/SS2): diagonal — one fin kicked up, body ~30° nose-up
-      var base = (G.mode === 'gather' || G.mode === 'night') ? (flip ? -30 : 30) : 0;
+      // kit pose (SS1): diagonal — one fin kicked up, body ~30° nose-up
+      var base = (G.mode === 'gather') ? (flip ? -30 : 30) : 0;
       diver.setAngle(base + clamp(vel.y * 0.06, -8, 8));
     }
     // contact shadow follows the diver
@@ -1024,10 +1037,10 @@
       // mouth opens wide when close
       var wantTex = d < 260 ? 'shark-open' : 'shark-half';
       if (sharkTex !== wantTex) { sharkTex = wantTex; shark.setTexture(wantTex); shark.setDisplaySize(460, 230); }
-      // --- flashlight + cone, v4: the beam comes from the torch in the
-      // diver's hand and ENDS at the shark's nose (never from the shark's
-      // eye, never over its body). The diver's body stays diagonal like
-      // the kit, but the torch aims at the shark, so the beam runs level.
+      // --- flashlight + cone, v9: the beam comes from the lens painted in the
+      // diver-night sprite and ENDS at the shark's nose (never from the shark's
+      // eye, never over its body). The torch is FIXED to the sprite now, so the
+      // beam origin is the sprite's lens (measured), not the old code torch.
       var ang = diver.angle * Math.PI / 180;
       var fx = diver.flipX ? 1 : -1;
       // body forward unit (sprite faces left natively; flipX mirrors it)
@@ -1043,105 +1056,15 @@
       var aux = ahead ? aimX / aimLen : fux, auy = ahead ? aimY / aimLen : fuy;
       var apx = -auy, apy = aux; // perpendicular, for beam width + torch body
       var beamLen = ahead ? clamp(aimLen + 10, 120, 560) : 480;
-      var tx = hx + aux * 36, ty = hy + auy * 36; // torch lens = beam origin
-      if (flashlight) {
-        // yellow cylinder torch in the diver's hand, lens glowing at the tip
-        flashlight.clear();
-        // v8: SLIMMER STILL — v7's yellow body (7 px) was buried inside a
-        // 40 px dark fist, so Rendi still saw a thick black handle. v8
-        // thins the handle itself (body half-width 3/3.5 -> 2/2.5, full
-        // ~5 px, ~0.11x the 44 px tank; outline 4/4.5 -> 3/3.5; grip
-        // bands 3.5 -> 2.5) AND the v8 grip below no longer buries it —
-        // the yellow now shows between the wrapping fingers. Lens
-        // position (tx, ty) and cone UNCHANGED; lens/glow slimmed to
-        // match (glow 9->8, lens 5->4.5 — head still a touch wider than
-        // the body, like a real torch).
-        var bx = hx + apx * 3, by = hy + apy * 3, cx = hx - apx * 3, cy = hy - apy * 3;
-        var ex = tx + apx * 3.5, ey = ty + apy * 3.5, gx = tx - apx * 3.5, gy = ty - apy * 3.5;
-        flashlight.fillStyle(0x1a1a1a, 1); // dark outline
-        flashlight.fillPoints([{ x: bx, y: by }, { x: ex, y: ey }, { x: gx, y: gy }, { x: cx, y: cy }], true);
-        flashlight.fillStyle(0xd8a018, 1); // yellow body
-        flashlight.fillPoints([
-          { x: hx + apx * 2, y: hy + apy * 2 }, { x: tx + apx * 2.5, y: ty + apy * 2.5 },
-          { x: tx - apx * 2.5, y: ty - apy * 2.5 }, { x: hx - apx * 2, y: hy - apy * 2 }], true);
-        flashlight.lineStyle(2, 0x1a1a1a, 1); // grip bands
-        flashlight.lineBetween(hx + aux * 10 + apx * 2.5, hy + auy * 10 + apy * 2.5, hx + aux * 10 - apx * 2.5, hy + auy * 10 - apy * 2.5);
-        flashlight.lineBetween(hx + aux * 24 + apx * 2.5, hy + auy * 24 + apy * 2.5, hx + aux * 24 - apx * 2.5, hy + auy * 24 - apy * 2.5);
-        flashlight.fillStyle(0xfff6c8, 0.35); flashlight.fillCircle(tx, ty, 8); // lens glow
-        flashlight.fillStyle(0xfffbe0, 1); flashlight.fillCircle(tx, ty, 4.5); // bright lens
-      }
-      if (grip) {
-        // v8 GRIP (rev f) — HOOKS THAT FOLLOW THE SPRITE FINGERS. Rev b's
-        // hooks ran diagonally across BOTH hands, so the upper ones merged
-        // into a solid wedge and the lower ones only striped the lower
-        // hand's fan (whose fingers run HORIZONTAL, not diagonal). Rev c
-        // follows each hand's real finger direction: the upper fingers run
-        // up-forward (diagonal), the lower fingers run straight forward
-        // (horizontal). Each hook traces one sprite finger from mid-finger
-        // to its splayed tip, then BENDS around the slim handle and ends
-        // on the far side — so the torch reads HELD by fingers that curl.
-        // Narrow bands (rim 3.4 / glove 2.4) with real gaps between them,
-        // bends staggered along the handle so the yellow shows through.
-        // No palm capsule: the sprite's own hands are the palms. Fist
-        // centre (mx, my) and torch/lens/cone positions UNCHANGED.
-        grip.clear();
-        var mx = hx + aux * 4, my = hy + auy * 4; // fist centre, rear half
-        var GLOVE = 0x24333e, RIM = 0x0e1418, CUFF = 0xd8a018;
-        // hooks in the torch frame [du, dp] rel hx (u along the torch,
-        // p across it, +p = screen-down in this shot).
-        var HOOKS = [
-          // upper hand: diagonal fingers, curl down under the torch
-          [[-6, -14], [0, -18], [6, -21], [13, -23], [14, -19], [13, -12], [12, -5], [11, 1], [9, 5]],
-          [[-6, -10], [0, -13], [5, -16], [11, -19], [12, -14], [12, -8], [11, -2], [10, 3], [8, 6]],
-          [[-6, -6], [0, -9], [4, -11], [6, -12], [8, -9], [9, -4], [8, 0], [7, 4], [5, 6]],
-          [[-6, -4], [0, -6], [4, -7], [6, -7], [8, -4], [8, 0], [7, 3], [5, 5]],
-          // lower hand (rev f): pixel-mapping the bare sprite showed rev d/e
-          // hooks sat 10 px TOO LOW — the lower fingers are at p +10..+26
-          // (not +20..+35), climbing up-right from the wrist to tips at
-          // (u +20..+23, p +16..+26), only ~18 px below the torch. Rev f
-          // hooks follow the MEASURED fingers to their tips, then curl up
-          // around the handle at u +18..+22, ending on the far side (p -4).
-          [[-12, 20], [-4, 19], [4, 18], [12, 17], [20, 17], [22, 12], [21, 6], [20, 0], [18, -4]],
-          [[-12, 23], [-4, 22], [4, 21], [12, 20], [20, 20], [22, 14], [21, 8], [20, 2], [18, -3]],
-          [[-12, 26], [-4, 25], [4, 24], [12, 23], [20, 23], [22, 17], [21, 11], [20, 5], [18, -2]],
-          [[-12, 29], [-4, 28], [4, 27], [12, 26], [20, 26], [22, 20], [21, 14], [20, 8], [18, 2], [17, -2]]
-        ];
-        // the lower hand's fan is LIGHTER grey than the upper hand, so thin
-        // dark hooks only striped it — the fan still read as an open hand.
-        // The lower hooks are therefore drawn WIDER (rim 5.0 / glove 3.8) so
-        // they fully cover the fan's fingers; the upper hooks stay narrow
-        // (3.4 / 2.4) because the upper hand already reads as a gripping
-        // fist. Both hands then read as the same dark glove, like the kit.
-        var drawHook = function (pts, rimW, gloveW) {
-          var j, a, b, c;
-          var P = function (q) { return { x: hx + aux * q[0] + apx * q[1], y: hy + auy * q[0] + apy * q[1] }; };
-          grip.lineStyle(rimW, RIM, 1);
-          for (j = 0; j < pts.length - 1; j++) { a = P(pts[j]); b = P(pts[j + 1]); grip.lineBetween(a.x, a.y, b.x, b.y); }
-          grip.lineStyle(gloveW, GLOVE, 1);
-          for (j = 0; j < pts.length - 1; j++) { a = P(pts[j]); b = P(pts[j + 1]); grip.lineBetween(a.x, a.y, b.x, b.y); }
-          for (j = 0; j < pts.length; j++) {
-            c = P(pts[j]);
-            grip.fillStyle(RIM, 1); grip.fillCircle(c.x, c.y, rimW / 2);
-            grip.fillStyle(GLOVE, 1); grip.fillCircle(c.x, c.y, gloveW / 2);
-          }
-        };
-        for (var hi = 0; hi < HOOKS.length; hi++) {
-          if (hi < 4) drawHook(HOOKS[hi], 3.4, 2.4); else drawHook(HOOKS[hi], 5, 3.8);
-        }
-        // yellow wrist cuff at the rear (matches the sprite's cuffs),
-        // slimmed to match the slimmer fist
-        var cx0 = mx - aux * 15, cy0 = my - auy * 15;
-        grip.lineStyle(6.5, RIM, 1);
-        grip.lineBetween(cx0 + apx * 6, cy0 + apy * 6, cx0 - apx * 6, cy0 - apy * 6);
-        grip.lineStyle(4.5, CUFF, 1);
-        grip.lineBetween(cx0 + apx * 6, cy0 + apy * 6, cx0 - apx * 6, cy0 - apy * 6);
-        // knuckle highlights at the top of each curl so the hooks read as
-        // fingers, not wires
-        grip.fillStyle(0x3d5261, 1);
-        [[12, -12], [10, -8], [8, -4], [13, 21], [12, 17], [11, 13], [10, 9]].forEach(function (q) {
-          grip.fillCircle(hx + aux * q[0] + apx * q[1], hy + auy * q[0] + apy * q[1], 1.1);
-        });
-      }
+      // v9 lens origin, measured on diver-night.png (1885x765, shown 290x118):
+      // lens centre native (26, 496), sprite centre (942.5, 382.5) -> forward
+      // d = 141 px, across q = +17.5 px (below the centreline, in front of the
+      // chest, like the kit). Rotated by the live angle, mirrored by flipX.
+      var cosA = Math.cos(ang), sinA = Math.sin(ang);
+      var tx = diver.x + (fx * -141) * cosA - 17.5 * sinA;
+      var ty = diver.y + (fx * -141) * sinA + 17.5 * cosA; // torch lens = beam origin
+      if (flashlight) { flashlight.clear(); } // v9: torch is in the sprite — nothing drawn in code
+      if (grip) { grip.clear(); } // v9: grip is in the sprite — nothing drawn in code
       if (flashCone) {
         // v7 cone, like the kit: WIDE, VOLUMETRIC, DENSE gold, soft diffuse
         // edges, bright golden — no hard triangle outline. Extra low-alpha
