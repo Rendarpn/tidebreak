@@ -13,10 +13,10 @@ OUT = os.path.join(ROOT, "docs", "evidence")
 os.makedirs(OUT, exist_ok=True)
 
 PAIRS = [
-    ("1-build.png", "ss3-v160.webp", "SCENE 1 — BUILD (12:34)"),
-    ("2-gather.png", "ss1-v160.webp", "SCENE 2 — GATHER (13:24)"),
-    ("3-current.png", "ss4-v161.webp", "SCENE 3 — CURRENT (15:40)"),
-    ("4-night.png", "ss2-v160.webp", "SCENE 4 — NIGHT SHARK (21:47)"),
+    ("1-build.jpg", "ss3-v160.webp", "SCENE 1 — BUILD (12:34)"),
+    ("2-gather.jpg", "ss1-v160.webp", "SCENE 2 — GATHER (13:24)"),
+    ("3-current.jpg", "ss4-v161.webp", "SCENE 3 — CURRENT (15:40)"),
+    ("4-night.jpg", "ss2-v160.webp", "SCENE 4 — NIGHT SHARK (21:47)"),
 ]
 
 def load(p):
@@ -45,12 +45,12 @@ for game_file, concept_file, title in PAIRS:
     combo.paste(c, (0, 34))
     combo.paste(label(Image.new("RGB", (w, 34), (4, 18, 31)), "GAMEPLAY: " + title), (0, 720 + 34))
     combo.paste(g, (0, 720 + 68))
-    name = "compare-" + game_file.replace(".png", "")
+    name = "compare-" + game_file.replace(".jpg", "")
     combo.save(os.path.join(OUT, name + ".png"), optimize=True)
     small = combo.resize((300, int(combo.height * 300 / combo.width)))
     small.save(os.path.join(OUT, name + "-300.png"), optimize=True)
     g300 = g.resize((300, 169))
-    g300.save(os.path.join(OUT, game_file.replace(".png", "-300.png")), optimize=True)
+    g300.save(os.path.join(OUT, game_file.replace(".jpg", "-300.png")), optimize=True)
     print(name, combo.size)
 
 # 2x2 montage of the 4 gameplay shots
@@ -61,9 +61,9 @@ for i, t in enumerate(tiles):
 mont.save(os.path.join(OUT, "montage-gameplay.png"), optimize=True)
 mont.resize((600, 338)).save(os.path.join(OUT, "montage-gameplay-300.png"), optimize=True)
 # title + victory 300px
-for f in ["0-title.png", "5-victory.png"]:
+for f in ["0-title.jpg", "5-victory.jpg"]:
     p = os.path.join(SS, f)
     if os.path.exists(p):
         im = load(p)
-        im.resize((300, 169)).save(os.path.join(OUT, f.replace(".png", "-300.png")), optimize=True)
+        im.resize((300, 169)).save(os.path.join(OUT, f.replace(".jpg", "-300.png")), optimize=True)
 print("done")

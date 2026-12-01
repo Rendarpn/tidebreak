@@ -1,6 +1,51 @@
 # TIDEBREAK — BUILD REPORT (builder → koordinator)
-Tanggal: 1 Des 2026, selesai ~17:30 WIB. Deadline misi: 2 Des 2026 05:00 WIB.
-Status: GAME SELESAI + TERVERIFIKASI. TIDAK di-submit / publish / mint.
+Tanggal: 1 Des 2026. Deadline misi: 2 Des 2026 05:00 WIB.
+Status: REBUILD v2 SELESAI + TERVERIFIKASI. TIDAK di-submit / publish / mint.
+
+## REBUILD v2 — apa yang berubah dari v1 (1 Des 2026, ~17:00–18:15 WIB)
+**Metode baru dipakai harfiah, dari lukisan konsep painterly (ss1-v160..ss4-v161) — BUKAN dari screenshot game** (koreksi Rendi: sumber datar → hasil datar). Bukti sumber: keempat latar + lembar sprite di-generate model gambar dengan screenshot kit sebagai referensi gaya.
+- **4 latar bersih** (model gambar, adegan sama persis tanpa karakter/teks/HUD): `game/assets/bg-{day,build,current,night}.jpg` (1280×720, q88) — menggantikan 4 piringan Pillow v1. Painterly, god rays / bulan / canyon / karang sama dengan kit.
+- **Lembar sprite di magenta #FF00FF → chroma-key PIL** (`tools/chroma_key.py`): diver 3 pose (swim superman, reach, stand pegang batu), hiu 2 pose (mulut terbuka / setengah), kepiting merah, dome shelter logam + interior emas, fish trap kayu isi 3 ikan, 12 ikon item (seaweed, fish, rock, metal, rope, knife, medkit, trap, flashlight, barrel, bread, hammer). SATU set sprite di semua adegan.
+- **Lem visual**: bayangan kontak lembut mengikuti diver, tint per adegan (siang netral / malam biru dingin / arus cyan / build hangat), grain film animasi tipis di atas frame (alpha 0.05), cone senter volumetrik berisi 26 plankton emas (depth di atas hiu, seperti kit), glow bulan malam.
+- **HUD ditulis ulang per adegan sesuai kit** (dulu generik): SS1 bar atas 5 panel + MAP mini hidup + quest chip + hotbar ikon; SS2 panel O2 merah besar + chip SHARK NEARBY live + DIST + radar BERPETA + footer v0.9.2; SS3 BUILD MENU lengkap (cost/have/checklist ○/✓, tombol BUILD [E], progress shelter 3 segmen, label pile live, kompas, hotbar bernomor 1–8); SS4 panel O2/HEALTH/DEPTH + CURRENT/SPEED + FOOD COLLECTED + mini-map channel + hotbar + HUNGER/TEMP.
+- **Pose diver hidup**: swim / reach saat dekat item / stand di dalam kubah saat dekat shelter; facing persisten per adegan (SS1/SS2 kanan, SS4 kiri superman); hiu ganti mulut terbuka saat dekat.
+- **Gameplay TIDAK berubah** (logika v1 dipertahankan): judul → build → gather → current → night → victory; O2/health/hunger/depth/speed/quest chain/AI hiu/trap/hotbar/toast sama.
+- **Screenshot dossier kini JPEG** (playtest + make_compare diubah ke `.jpg` q85, 119–194 KB — PNG painterly 1,1–1,4 MB melanggar cap 256 KB). `MAKEFUN_OUTPUT_DIR=/tmp/tb-out node main.ts` → dossier.json OK (exit 0).
+
+## Playtest v2 (Playwright + Chromium 1148, http.server lokal)
+- 4x run penuh title → build (rock 6, metal 4, rope 2 → shelter 3/3, O2 75→100) → gather (seaweed 0→12/12) → current (items 0→3/3) → night (sharkDist 13,7m saat masuk) → VICTORY. **0 console error di semua run.**
+- Gerakan keyboard asli (WASD), tombol E asli, klik item — semua terverifikasi mengumpulkan.
+- Bug yang ditemukan + diperbaiki selama rebuild:
+  1. Saya menghapus `crab/shelter/trap.png` BARU saat bersih-bersih file Pillow lama (nama sama) → 3× 404. Di-generate ulang dari lembar mentah.
+  2. `drawHUD` memakai `B/C/N` (lokal `buildHUD`) → pageerror "B is not defined". Diganti `T` (refs per-mode).
+  3. `pkill -f "http.server 8909"` membunuh shell sendiri (pola cocok dengan command line) — bunuh via PID.
+  4. Playtest pertama terganggu restart service (screenshot title semua) — run ulang bersih.
+  5. DEPTH tampil -23m/-25m/-37m/-48m (rumus pakai y absolut) → `depthHome` = posisi start adegan, kini -18m/-18m/-42m/-32m sesuai kit.
+  6. Label `[E] COLLECT` di semua seaweed bertumpuk → dihapus (prompt `[E] SEAWEED` saat dekat saja); label material build dihapus (prompt pindah ke atas, y168).
+  7. SPEED keluar panel current; HEALTH malam menimpa bar; toast menimpa mini-map current; segitiga mini-map terlalu besar — semua dirapikan.
+  8. Penyelam idle selalu menghadap kiri (update menimpa `M.flip`) → facing persisten saat idle.
+- Catatan headless (sama seperti v1): game-time ~4–25x lebih lambat dari wall-clock; "TIME DIVED 7s" di victory adalah artefak itu, bukan bug game.
+
+## Verifikasi Fox benchmark v2 (self-assessment, jujur)
+- Keterbacaan 300px: HUD + quest + chip + hotbar terbaca di semua 4 shot (cek `*-300.png`); compare-300 night: O2 34% merah, -32m, SHARK NEARBY, DIST 13m, radar, hiu — semua terbaca.
+- Keluarga visual dengan konsep: latar = lukisan yang sama (redraw model dari kit), sprite satu set, gaya painterly konsisten di keempat adegan. **Perkiraan: 8/10** (naik dari 7/10 v1).
+- Yang masih kurang (jujur): (1) hotbar gather: ikon + count kecil, tidak sebesar ×12 kit; (2) cone senter malam masih lebih tipis dari kit (plankton 26 titik vs padat di kit); (3) pose swim horizontal vs kit SS1 diagonal satu kaki terangkat; (4) "TIME DIVED 7s" artefak headless; (5) suara tetap beep sintetis; (6) teks "Fish trap catches +1 fish every 8s." mepet tepi bawah panel build.
+
+## File + repo v2
+- Repo: https://github.com/Rendarpn/tidebreak — branch main; commit rebuild v2 (lihat `git log`).
+- `game/` 8,5 MB (batas 48 MiB). `screenshots/` tepat 4 file JPG adegan; title + victory di `docs/evidence/`.
+- `docs/evidence/`: compare-*-{full,300}.png keempat adegan, montage-gameplay (+300px), 0-title, 5-victory (+300px).
+- `tools/`: chroma_key.py (baru), playtest.py + make_compare.py (diubah ke JPEG), probe.py, night_check.py.
+- `docs/raw-gen/`: lembar mentah model (latar + sprite sheet) — TIDAK di-commit.
+- TIDAK ADA submit/bundle/publish/mint yang dijalankan.
+
+## Yang perlu Rendi putuskan
+1. Gas submit entry rebuild v2 ini, atau satu putaran polish lagi (cone senter lebih padat + hotbar gather lebih besar)?
+2. (Sama seperti v1) — submit HANYA dengan izin eksplisit.
+
+---
+# LAPORAN v1 (arsip, 1 Des 2026 ~17:30 WIB)
+
 
 ## Yang dibangun
 Game underwater survival Phaser 3.80.1 (vendored, tanpa network saat runtime),

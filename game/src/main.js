@@ -1,10 +1,13 @@
-/* TIDEBREAK — The Last Light
+/* TIDEBREAK — The Last Light  (REBUILD v2, 1 Des 2026)
  * Underwater survival, DAY 3. Four composed scenes (locked concept frames):
  *  1 BUILD  12:34 — finish the Air Shelter (rock x6 / metal x4 / rope x2)
  *  2 GATHER 13:24 — collect seaweed 12/12 (+ crab)
  *  3 CURRENT 15:40 — ride the 3.4 kn current, grab 3 items in the flow
  *  4 NIGHT  21:47 — shark hunt, escape to the SAFE ZONE
- * Written by hand for make.fun best-survival-game-20261130-2200.
+ * Visuals v2: backgrounds are clean painterly plates re-drawn by an image
+ * model from the locked concept paintings (ss1-v160..ss4-v161); sprites are
+ * chroma-keyed from model-drawn magenta sheets of the same diver/shark/crab.
+ * Gameplay logic is unchanged from v1 (verified full playthrough, 0 errors).
  * No network at runtime: Phaser is vendored, all art is local.
  */
 (function () {
@@ -26,14 +29,18 @@
   };
 
   var MODES = {
-    build:   { bg: 'bg-build',   time: '12:34', depth: -18, o2: 75, health: 90,
-               quest: 'FINISH THE AIR SHELTER', next: 'NEXT: GATHER SEAWEED', title: 'DAY 3 \u2022 12:34 \u2014 BUILD THE SHELTER' },
-    gather:  { bg: 'bg-day',     time: '13:24', depth: -18, o2: 72, health: 92,
-               quest: 'QUEST: SEAWEED 12/12', next: 'NEXT: RIDE THE CURRENT \u2192', title: 'DAY 3 \u2022 13:24 \u2014 GATHER' },
-    current: { bg: 'bg-current', time: '15:40', depth: -42, o2: 64, health: 85,
-               quest: 'RIDE THE CURRENT \u2192', next: 'NEXT: SURVIVE THE NIGHT', title: 'DAY 3 \u2022 15:40 \u2014 THE CURRENT' },
-    night:   { bg: 'bg-night',   time: '21:47', depth: -32, o2: 34, health: 78,
-               quest: 'SURVIVE THE NIGHT', next: 'REACH THE SAFE ZONE', title: 'DAY 3 \u2022 21:47 \u2014 NIGHT SHARK' }
+    build:   { bg: 'bg-build',   time: '12:34', depth: -18, o2: 75, health: 90, temp: 24, kn: 0.8,
+               quest: 'FINISH THE AIR SHELTER', next: 'NEXT: GATHER SEAWEED', title: 'DAY 3 \u2022 12:34 \u2014 BUILD THE SHELTER',
+               tint: 0xfff0c8, flip: true },
+    gather:  { bg: 'bg-day',     time: '13:24', depth: -18, o2: 72, health: 92, temp: 28, kn: 1.2,
+               quest: 'GATHER SEAWEED \u2014 12 TUFTS', next: 'NEXT: RIDE THE CURRENT \u2192', title: 'DAY 3 \u2022 13:24 \u2014 GATHER',
+               tint: 0xffffff, flip: true },
+    current: { bg: 'bg-current', time: '15:40', depth: -42, o2: 64, health: 85, temp: 9, kn: 3.4,
+               quest: 'RIDE THE CURRENT \u2192', next: 'NEXT: SURVIVE THE NIGHT', title: 'DAY 3 \u2022 15:40 \u2014 THE CURRENT',
+               tint: 0xd8f4ff, flip: false },
+    night:   { bg: 'bg-night',   time: '21:47', depth: -32, o2: 34, health: 78, temp: 14, kn: 0.6,
+               quest: 'SURVIVE THE NIGHT', next: 'REACH THE SAFE ZONE', title: 'DAY 3 \u2022 21:47 \u2014 NIGHT SHARK',
+               tint: 0xbfd9ff, flip: true }
   };
 
   // ---------------- audio (synthesized, no files) ----------------
@@ -62,11 +69,13 @@
   function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
   function fmt(n) { return Math.max(0, Math.round(n)); }
 
-  var scene, diver, shark, items = [], rings = [], arrows = [], bubblesFx = [], props = [];
-  var hud = {}, buildPanel = null, promptTxt = null, toastTxt = null, transTxt = null;
+  var scene, diver, diverTex = '', diverShadow, shark, sharkTex = '', items = [], rings = [], arrows = [], bubblesFx = [], props = [];
+  var hud = {}, buildPanel = null, promptTxt = null, toastTxt = null, transTxt = null, grain = null;
   var keys, cursors, safeZone, escapeLine, radar, flashCone, vign, titleUI = null, endUI = null;
   var vel = { x: 0, y: 0 };
   var diverHome = { x: 640, y: 360 };
+  var trapLabel = null;
+  var plankton = []; // fixed gold motes inside the night flashlight cone
 
   function toast(msg) { G.msg = msg; G.msgT = 3; if (toastTxt) toastTxt.setText(msg); }
 
@@ -80,23 +89,35 @@
   new Phaser.Game(config);
 
   function preload() {
-    this.load.image('bg-day', 'assets/bg-day.png');
-    this.load.image('bg-build', 'assets/bg-build.png');
-    this.load.image('bg-current', 'assets/bg-current.png');
-    this.load.image('bg-night', 'assets/bg-night.png');
-    this.load.image('diver', 'assets/diver.png');
-    this.load.image('shark', 'assets/shark.png');
+    this.load.image('bg-day', 'assets/bg-day.jpg');
+    this.load.image('bg-build', 'assets/bg-build.jpg');
+    this.load.image('bg-current', 'assets/bg-current.jpg');
+    this.load.image('bg-night', 'assets/bg-night.jpg');
+    this.load.image('diver-swim', 'assets/diver-swim.png');
+    this.load.image('diver-reach', 'assets/diver-reach.png');
+    this.load.image('diver-stand', 'assets/diver-stand.png');
+    this.load.image('shark-open', 'assets/shark-open.png');
+    this.load.image('shark-half', 'assets/shark-half.png');
     this.load.image('crab', 'assets/crab.png');
-    this.load.image('seaweed', 'assets/seaweed.png');
-    this.load.image('fish', 'assets/fish.png');
-    this.load.image('rock', 'assets/rock.png');
-    this.load.image('metal', 'assets/metal.png');
-    this.load.image('rope', 'assets/rope.png');
-    this.load.image('ring', 'assets/ring.png');
-    this.load.image('trap', 'assets/trap.png');
     this.load.image('shelter', 'assets/shelter.png');
+    this.load.image('trap', 'assets/trap.png');
+    this.load.image('item-seaweed', 'assets/item-seaweed.png');
+    this.load.image('item-fish', 'assets/item-fish.png');
+    this.load.image('item-rock', 'assets/item-rock.png');
+    this.load.image('item-metal', 'assets/item-metal.png');
+    this.load.image('item-rope', 'assets/item-rope.png');
+    this.load.image('item-knife', 'assets/item-knife.png');
+    this.load.image('item-medkit', 'assets/item-medkit.png');
+    this.load.image('item-trap', 'assets/item-trap.png');
+    this.load.image('item-flashlight', 'assets/item-flashlight.png');
+    this.load.image('item-barrel', 'assets/item-barrel.png');
+    this.load.image('item-bread', 'assets/item-bread.png');
+    this.load.image('item-hammer', 'assets/item-hammer.png');
+    this.load.image('ring', 'assets/ring.png');
     this.load.image('bubble', 'assets/bubble.png');
     this.load.image('jelly', 'assets/jelly.png');
+    this.load.image('grain', 'assets/grain.png');
+    this.load.image('shadow', 'assets/shadow.png');
   }
 
   function panel(g, x, y, w, h, fill, alpha, stroke) {
@@ -106,12 +127,24 @@
     g.strokeRoundedRect(x, y, w, h, 12);
   }
 
+  function bar(g, x, y, w, h, frac, color) {
+    g.fillStyle(0x0a1a26, 1); g.fillRoundedRect(x, y, w, h, 6);
+    g.fillStyle(color, 1);
+    if (frac > 0.02) g.fillRoundedRect(x, y, w * clamp(frac, 0, 1), h, 6);
+  }
+
   function makeText(x, y, str, size, color, align) {
     return scene.add.text(x, y, str, {
       fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: size + 'px',
       fontStyle: 'bold', color: color || '#ffffff', align: align || 'left',
       stroke: '#06222e', strokeThickness: 4
     }).setScrollFactor(0).setDepth(50);
+  }
+
+  // fit an icon image inside a box, preserving aspect
+  function fitIcon(img, boxW, boxH) {
+    var s = Math.min(boxW / img.width, boxH / img.height);
+    img.setDisplaySize(img.width * s, img.height * s);
   }
 
   function create() {
@@ -127,7 +160,6 @@
     this.input.on('pointerdown', function (p) {
       if (G.mode === 'title') { startGame('build'); return; }
       if (G.mode === 'victory' || G.mode === 'gameover') { startGame('build'); return; }
-      // click-to-collect: nearest item within 120px of the click
       var best = null, bd = 120;
       items.forEach(function (it) {
         if (!it.active) return;
@@ -137,10 +169,13 @@
       if (best) collect(best);
     });
 
+    // film grain over the whole frame (above panels, below text)
+    grain = scene.add.tileSprite(640, 360, W, H, 'grain').setDepth(48).setAlpha(0.05).setScrollFactor(0);
+    // red danger vignette (night shark proximity)
+    vign = scene.add.rectangle(640, 360, W, H, 0xff2211, 0).setDepth(45).setScrollFactor(0);
     buildHUD();
     showTitle();
 
-    // debug / automation hooks (used by the Playwright playtest)
     window.__tidebreak = {
       state: G, goto: function (m) { startGame(m); },
       next: nextMode, complete: completeObjective,
@@ -156,98 +191,319 @@
     else if (params.get('auto') === '1') { startGame('build'); }
   }
 
-  // ---------------- HUD ----------------
-  function buildHUD() {
-    var g = scene.add.graphics().setDepth(40);
-    hud.g = g;
-    // top-left OXYGEN panel
-    hud.o2Bar = scene.add.graphics().setDepth(41);
-    hud.o2Txt = makeText(30, 22, 'OXYGEN', 20, '#bfefff');
-    hud.o2Pct = makeText(196, 48, '75%', 30, '#ffffff');
-    hud.depthTxt = makeText(30, 82, 'DEPTH -18m', 18, '#cfeeff');
-    // top-centre DAY + time
-    hud.dayTxt = makeText(640, 16, 'DAY 3 \u2022 12:34', 26, '#ffffff', 'center').setOrigin(0.5, 0);
-    hud.questTxt = makeText(640, 52, '', 17, '#ffe27a', 'center').setOrigin(0.5, 0);
-    // top-right HEALTH + FOOD
-    hud.hpTxt = makeText(1250, 18, 'HEALTH 90%', 20, '#9dffb0').setOrigin(1, 0);
-    hud.hpBar = scene.add.graphics().setDepth(41);
-    hud.foodTxt = makeText(1250, 70, 'FOOD 12/30', 18, '#ffe9b0').setOrigin(1, 0);
-    // quest chip (right, under health)
-    hud.chipTxt = makeText(1250, 124, '', 16, '#ffe27a', 'right').setOrigin(1, 0);
-    // bottom hotbar
-    hud.hot = scene.add.graphics().setDepth(41);
-    hud.hotTxt = [];
-    for (var i = 0; i < 8; i++) {
-      hud.hotTxt.push(makeText(96 + i * 86, 668, '', 15, '#ffffff', 'center').setOrigin(0.5, 0));
+  // ================= HUD (per-scene, kit layout) =================
+  // hud[mode] = { els: [objects to toggle], g: graphics, t: {dynamic texts}, hot: {txts, gets} }
+  function reg(mode, obj) { hud[mode].els.push(obj); return obj; }
+
+  function makeHotbar(mode, x, y, slots, numbered) {
+    // slots: [{icon, num, get}] — panel + slot boxes drawn in drawHUD; icons + count texts here
+    var Hh = { txts: [], gets: [], icons: [] };
+    for (var i = 0; i < slots.length; i++) {
+      var sx = x + 10 + i * 86;
+      var ic = null;
+      if (slots[i].icon) {
+        ic = scene.add.image(sx + 37, y + 28, slots[i].icon).setDepth(41).setScrollFactor(0);
+        fitIcon(ic, 62, 34);
+        reg(mode, ic);
+        Hh.icons.push(ic);
+      }
+      var ct = makeText(sx + 70, y + 32, '', 16, '#ffffff', 'right').setOrigin(1, 0);
+      reg(mode, ct);
+      Hh.txts.push(ct);
+      Hh.gets.push(slots[i].get);
+      if (numbered) {
+        var nt = makeText(sx + 4, y + 2, slots[i].num, 13, '#ffe27a');
+        reg(mode, nt);
+      }
     }
-    hud.hintTxt = makeText(640, 700, '[WASD] SWIM   [SHIFT] FAST   [E] COLLECT / BUILD   [B] BUILD MENU   [M] MUTE', 13, '#bfe3ef', 'center').setOrigin(0.5, 0);
+    hud[mode].hot = Hh;
+    hud[mode].hotbarBox = { x: x, y: y, n: slots.length };
+  }
+
+  function buildHUD() {
+    ['build', 'gather', 'current', 'night'].forEach(function (m) {
+      hud[m] = { els: [], g: scene.add.graphics().setDepth(40).setScrollFactor(0), t: {}, hot: null, hotbarBox: null };
+      hud[m].els.push(hud[m].g);
+    });
+
+    // ---------- GATHER (SS1) ----------
+    var g = hud.gather, T = g.t;
+    T.o2 = reg('gather', makeText(30, 22, 'OXYGEN', 20, '#bfefff'));
+    T.o2pct = reg('gather', makeText(196, 48, '72%', 30, '#ffffff'));
+    T.depth = reg('gather', makeText(30, 82, 'DEPTH -18m', 18, '#cfeeff'));
+    T.temp = reg('gather', makeText(520, 48, '28\u00B0C', 30, '#ffffff'));
+    reg('gather', makeText(520, 22, 'BODYTEMP', 18, '#bfefff'));
+    T.kn = reg('gather', makeText(688, 48, '1.2 kn', 30, '#ffffff'));
+    reg('gather', makeText(688, 22, 'CURRENT \u2192', 18, '#bfefff'));
+    T.day = reg('gather', makeText(868, 20, 'DAY 3 \u2022 13:24', 22, '#ffffff'));
+    T.food = reg('gather', makeText(868, 70, 'FOOD 12/30', 22, '#ffe9b0'));
+    reg('gather', makeText(1094, 16, 'MAP', 16, '#ffffff'));
+    T.mapDot = reg('gather', scene.add.graphics().setDepth(41).setScrollFactor(0));
+    T.hp = reg('gather', makeText(1100, 176, 'HEALTH 92%', 20, '#9dffb0'));
+    T.quest = reg('gather', makeText(1030, 220, '\u2605 QUEST: SEAWEED 0/12', 15, '#ffe27a'));
+    T.next = reg('gather', makeText(1030, 244, 'NEXT: RIDE THE CURRENT \u2192', 14, '#cfeeff'));
+    reg('gather', makeText(1030, 292, 'GATHER \u2192 RIDE \u2192 SURVIVE', 15, '#ffe27a'));
+    reg('gather', makeText(640, 700, '[TAB] INVENTORY   [E] COLLECT   [Q] CRAFT', 13, '#bfe3ef', 'center').setOrigin(0.5, 0));
+    makeHotbar('gather', 60, 640, [
+      { icon: 'item-seaweed', get: function () { return G.seaweed; } },
+      { icon: 'item-fish', get: function () { return G.fish; } },
+      { icon: 'item-knife', get: function () { return 1; } },
+      { icon: 'item-medkit', get: function () { return 1; } },
+      { icon: 'item-rock', get: function () { return G.rock; } },
+      { icon: 'item-trap', get: function () { return 1; } },
+      { icon: 'item-flashlight', get: function () { return 1; } },
+      { icon: null, get: function () { return 0; } }
+    ], false);
+
+    // ---------- NIGHT (SS2) ----------
+    var n = hud.night, N = n.t;
+    N.o2 = reg('night', makeText(40, 30, 'OXYGEN', 22, '#bfefff'));
+    N.o2pct = reg('night', makeText(220, 78, '34%', 52, '#ff5040'));
+    N.o2warn = reg('night', makeText(40, 140, 'LOW \u2014 REFILL SOON!', 26, '#ff5040'));
+    N.day = reg('night', makeText(640, 22, 'DAY 3 \u2022 21:47', 22, '#ffffff', 'center').setOrigin(0.5, 0));
+    N.depth = reg('night', makeText(640, 92, '-32 m', 44, '#9fe8ff', 'center').setOrigin(0.5, 0));
+    reg('night', makeText(640, 66, 'DEPTH', 18, '#bfefff', 'center').setOrigin(0.5, 0));
+    N.hp = reg('night', makeText(1250, 24, '78%', 22, '#9dffb0').setOrigin(1, 0));
+    reg('night', makeText(996, 26, 'HEALTH', 18, '#9dffb0'));
+    N.sharkChip = reg('night', makeText(706, 238, 'SHARK\nNEARBY\n12M', 20, '#ffffff', 'center').setOrigin(0.5, 0));
+    N.dist = reg('night', makeText(500, 480, 'DIST: 12m', 20, '#ffffff', 'center').setOrigin(0.5, 0));
+    reg('night', makeText(16, 696, 'SURVIVAL MODE  |  NIGHT DIVE  |  v0.9.2', 14, '#bfe3ef'));
+    // radar dots are scene objects (created in setupNight); label here
+    reg('night', makeText(1150, 690, 'YOU \u2022 SHARK', 13, '#ffffff', 'center').setOrigin(0.5, 0));
+
+    // ---------- BUILD (SS3) ----------
+    var b = hud.build, B = b.t;
+    reg('build', makeText(640, 22, 'SURVIVE THE DEEP \u2014 BUILD MODE', 22, '#ffe27a', 'center').setOrigin(0.5, 0));
+    B.o2 = reg('build', makeText(40, 30, 'OXYGEN', 20, '#bfefff'));
+    B.o2pct = reg('build', makeText(196, 48, '75%', 30, '#ffffff'));
+    B.depth = reg('build', makeText(40, 82, 'DEPTH -18m', 18, '#cfeeff'));
+    B.hp = reg('build', makeText(470, 76, 'HEALTH 90%', 20, '#9dffb0'));
+    B.food = reg('build', makeText(470, 106, 'FOOD 12/30', 20, '#ffe9b0'));
+    reg('build', makeText(1030, 24, '12:34 \u2014 DAY 3', 20, '#ffffff'));
+    // build menu (left panel)
+    reg('build', makeText(174, 196, 'BUILD MENU', 26, '#ffe27a', 'center').setOrigin(0.5, 0));
+    reg('build', makeText(44, 240, 'AIR SHELTER', 22, '#1a2a12'));
+    B.cost = reg('build', makeText(44, 276, 'Cost:  ROCK \u00D76   METAL \u00D74   ROPE \u00D72', 16, '#cfeeff'));
+    B.have = reg('build', makeText(44, 306, 'Have:  ROCK \u00D70   METAL \u00D70   ROPE \u00D70', 16, '#9dffb0'));
+    reg('build', makeText(44, 336, 'Materials Gathered:', 16, '#9dffb0'));
+    B.mats = reg('build', makeText(44, 360, '', 16, '#ffffff'));
+    B.buildBtn = reg('build', makeText(174, 448, 'BUILD [E]', 22, '#ffffff', 'center').setOrigin(0.5, 0));
+    B.shelter = reg('build', makeText(44, 496, 'SHELTER 2/3 \u2014 WALLS DONE, ROOF NEXT', 15, '#ffe27a'));
+    reg('build', makeText(44, 520, 'Creates an air pocket to restore oxygen.\nFish trap catches +1 fish every 8s.', 14, '#cfeeff'));
+    B.rockLab = reg('build', makeText(400, 548, 'ROCK \u00D76', 16, '#ffe27a', 'center').setOrigin(0.5, 0));
+    B.metalLab = reg('build', makeText(486, 592, 'METAL \u00D74', 16, '#ffe27a', 'center').setOrigin(0.5, 0));
+    B.ropeLab = reg('build', makeText(566, 606, 'ROPE \u00D72', 16, '#ffe27a', 'center').setOrigin(0.5, 0));
+    B.trapLab = reg('build', makeText(1010, 560, 'TRAP: 3 FISH \u2713', 17, '#ffffff', 'center').setOrigin(0.5, 0));
+    reg('build', makeText(640, 700, 'HOLD 1-8 TO SELECT  |  E TO BUILD  |  TAB INVENTORY', 13, '#bfe3ef', 'center').setOrigin(0.5, 0));
+    makeHotbar('build', 60, 640, [
+      { icon: 'item-rock', num: '1', get: function () { return G.rock; } },
+      { icon: 'item-metal', num: '2', get: function () { return G.metal; } },
+      { icon: 'item-rope', num: '3', get: function () { return G.rope; } },
+      { icon: 'item-trap', num: '4', get: function () { return 1; } },
+      { icon: 'item-fish', num: '5', get: function () { return G.fish; } },
+      { icon: 'item-hammer', num: '6', get: function () { return 1; } },
+      { icon: 'item-seaweed', num: '7', get: function () { return G.seaweed; } },
+      { icon: null, num: '8', get: function () { return 0; } }
+    ], true);
+
+    // ---------- CURRENT (SS4) ----------
+    var c = hud.current, C = c.t;
+    C.o2 = reg('current', makeText(30, 22, 'OXYGEN', 20, '#bfefff'));
+    C.o2pct = reg('current', makeText(220, 22, '64%', 26, '#ffffff'));
+    C.hp = reg('current', makeText(30, 56, 'HEALTH 85%', 20, '#9dffb0'));
+    C.depth = reg('current', makeText(30, 84, 'DEPTH -42m', 16, '#cfeeff'));
+    C.day = reg('current', makeText(640, 22, 'DAY 3 \u2022 15:40', 22, '#ffffff', 'center').setOrigin(0.5, 0));
+    C.kn = reg('current', makeText(540, 68, 'CURRENT: 3.4 knots', 19, '#ffffff'));
+    C.strong = reg('current', makeText(540, 94, 'STRONG', 24, '#ffb020'));
+    C.speed = reg('current', makeText(890, 82, 'SPEED: 5.2 m/s', 18, '#ffffff').setOrigin(1, 0));
+    C.food = reg('current', makeText(1250, 26, 'FOOD COLLECTED: 12/30', 20, '#ffffff').setOrigin(1, 0));
+    C.items = reg('current', makeText(1250, 66, '3 ITEMS IN CURRENT \u2192', 16, '#ffe27a').setOrigin(1, 0));
+    C.holdon = reg('current', makeText(640, 152, 'STRONG CURRENT - HOLD ON!', 20, '#ffb020', 'center').setOrigin(0.5, 0));
+    C.ride = reg('current', makeText(430, 232, 'RIDE THE CURRENT \u2192', 20, '#ffffff', 'center').setOrigin(0.5, 0));
+    C.hunger = reg('current', makeText(940, 648, 'HUNGER 60%', 16, '#ffe9b0'));
+    C.temp = reg('current', makeText(940, 672, 'TEMP: 9\u00B0C', 16, '#cfeeff'));
+    reg('current', makeText(40, 528, 'You', 16, '#ffffff'));
+    reg('current', makeText(40, 692, 'EXIT \u2192 120m', 16, '#ffe27a'));
+    C.mapDot = reg('current', scene.add.graphics().setDepth(41).setScrollFactor(0));
+    makeHotbar('current', 340, 640, [
+      { icon: 'item-knife', num: '1', get: function () { return 1; } },
+      { icon: 'item-barrel', num: '2', get: function () { return 1; } },
+      { icon: 'item-medkit', num: '3', get: function () { return 1; } },
+      { icon: 'item-trap', num: '4', get: function () { return 1; } },
+      { icon: 'item-trap', num: '5', get: function () { return 1; } },
+      { icon: 'item-flashlight', num: '6', get: function () { return 1; } },
+      { icon: null, num: '', get: function () { return 0; } }
+    ], true);
+
+    // shared prompt + toast + transition text
     promptTxt = makeText(640, 600, '', 22, '#ffe27a', 'center').setOrigin(0.5, 0);
     toastTxt = makeText(24, 606, '', 20, '#ffffff');
     transTxt = makeText(640, 300, '', 40, '#ffffff', 'center').setOrigin(0.5, 0).setVisible(false);
-    // red danger vignette (night)
-    vign = scene.add.rectangle(640, 360, W, H, 0xff2211, 0).setDepth(45).setScrollFactor(0);
-    hideHUD(true);
+    showHUD(null);
   }
 
-  function hideHUD(hide) {
-    [hud.o2Txt, hud.o2Pct, hud.depthTxt, hud.dayTxt, hud.questTxt, hud.hpTxt,
-     hud.foodTxt, hud.chipTxt, hud.hintTxt].forEach(function (t) { t.setVisible(!hide); });
-    hud.g.setVisible(!hide); hud.o2Bar.setVisible(!hide); hud.hpBar.setVisible(!hide);
-    hud.hot.setVisible(!hide);
-    hud.hotTxt.forEach(function (t) { t.setVisible(!hide); });
+  function showHUD(mode) {
+    ['build', 'gather', 'current', 'night'].forEach(function (m) {
+      var on = (m === mode);
+      hud[m].els.forEach(function (o) { o.setVisible(on); });
+    });
+    var playing = !!mode;
+    promptTxt.setVisible(playing);
+    toastTxt.setVisible(playing);
+    // toast sits clear of the current-scene mini-map (bottom-left)
+    toastTxt.setPosition(mode === 'current' ? 300 : 24, 606);
+  }
+
+  function drawHotbar(mode) {
+    var Hh = hud[mode].hot, box = hud[mode].hotbarBox;
+    if (!Hh || !box) return;
+    var g = hud[mode].g;
+    panel(g, box.x - 10, box.y - 8, box.n * 86 + 20, 64, 0x06283a, 0.85, 0x2a6a86);
+    for (var i = 0; i < box.n; i++) {
+      var x = box.x + i * 86;
+      g.fillStyle(0x0a3547, 1); g.fillRoundedRect(x, box.y, 74, 48, 6);
+      g.lineStyle(1, 0x3a8aa8, 1); g.strokeRoundedRect(x, box.y, 74, 48, 6);
+      var v = Hh.gets[i]();
+      Hh.txts[i].setText(v > 0 ? '\u00D7' + v : '');
+    }
   }
 
   function drawHUD() {
     if (G.mode === 'title' || G.mode === 'victory' || G.mode === 'gameover') return;
-    var g = hud.g; g.clear();
-    panel(g, 16, 14, 300, 96, 0x06283a, 0.85, 0x2a6a86);          // oxygen
-    panel(g, 500, 10, 280, 74, 0x06283a, 0.85, 0x2a6a86);         // day/time
-    panel(g, 964, 14, 300, 96, 0x06283a, 0.85, 0x2a6a86);         // health/food
-    var chip = MODES[G.mode] ? MODES[G.mode].next : '';
-    if (chip) panel(g, 964, 118, 300, 30, 0x0a2a10, 0.8, 0x3fae5a);
-    // O2 bar
-    var b = hud.o2Bar; b.clear();
-    b.fillStyle(0x0a1a26, 1); b.fillRoundedRect(30, 52, 160, 22, 6);
-    var oc = G.o2 > 40 ? 0x2ee6c8 : (G.o2 > 20 ? 0xffb020 : 0xff3020);
-    b.fillStyle(oc, 1); b.fillRoundedRect(30, 52, 160 * clamp(G.o2, 0, 100) / 100, 22, 6);
-    // HP bar (below the HEALTH text, inside the right panel)
-    b = hud.hpBar; b.clear();
-    b.fillStyle(0x0a1a26, 1); b.fillRoundedRect(1010, 48, 190, 14, 5);
-    b.fillStyle(0x37e05a, 1); b.fillRoundedRect(1010, 48, 190 * clamp(G.health, 0, 100) / 100, 14, 5);
-    // hotbar
-    var h = hud.hot; h.clear();
-    panel(h, 60, 640, 700, 56, 0x06283a, 0.85, 0x2a6a86);
-    var slots = [
-      { n: G.seaweed, l: 'SEAWEED' }, { n: G.fish, l: 'FISH' }, { n: 1, l: 'KNIFE' },
-      { n: 1, l: 'MEDKIT' }, { n: G.rock, l: 'ROCK' }, { n: G.metal, l: 'METAL' },
-      { n: G.rope, l: 'ROPE' }, { n: G.trapFish, l: 'TRAP' }
-    ];
-    for (var i = 0; i < 8; i++) {
-      var x = 70 + i * 86;
-      h.fillStyle(0x0a3547, 1); h.fillRoundedRect(x, 648, 74, 40, 6);
-      h.lineStyle(1, 0x3a8aa8, 1); h.strokeRoundedRect(x, 648, 74, 40, 6);
-      hud.hotTxt[i].setText(slots[i].l + ' x' + slots[i].n);
+    var M = MODES[G.mode];
+    var g = hud[G.mode].g, T = hud[G.mode].t;
+    g.clear();
+
+    if (G.mode === 'gather') {
+      panel(g, 16, 14, 480, 96, 0x06283a, 0.85, 0x2a6a86);
+      bar(g, 30, 52, 160, 22, G.o2 / 100, G.o2 > 40 ? 0x2ee6c8 : (G.o2 > 20 ? 0xffb020 : 0xff3020));
+      panel(g, 510, 14, 150, 96, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 674, 14, 180, 96, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 868, 14, 210, 44, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 868, 64, 210, 46, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 1094, 14, 170, 150, 0x06283a, 0.85, 0x2a6a86);
+      g.fillStyle(0x2a9db5, 1); g.fillRect(1102, 34, 154, 112);
+      g.fillStyle(0xff8c42, 1); g.fillCircle(1225, 60, 7); g.fillCircle(1235, 120, 6);
+      g.fillStyle(0xff6fa5, 1); g.fillCircle(1130, 120, 6); g.fillCircle(1215, 95, 5);
+      g.fillStyle(0x7be36a, 1); g.fillCircle(1140, 70, 5);
+      var md = T.mapDot; md.clear();
+      var mx = 1102 + (diver.x / 1280) * 154, my = 34 + (diver.y / 720) * 112;
+      md.fillStyle(0xffffff, 1); md.fillTriangle(mx, my - 7, mx - 6, my + 6, mx + 6, my + 6);
+      panel(g, 1094, 170, 170, 36, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 1020, 214, 244, 64, 0x0a2a10, 0.85, 0xffd76a);
+      panel(g, 1020, 286, 244, 30, 0x06283a, 0.85, 0x2a6a86);
+      T.o2pct.setText(fmt(G.o2) + '%');
+      T.o2pct.setColor(G.o2 > 20 ? '#ffffff' : '#ff5040');
+      T.depth.setText('DEPTH ' + Math.round(G.depth) + 'm');
+      T.temp.setText(M.temp + '\u00B0C');
+      T.kn.setText(M.kn.toFixed(1) + ' kn');
+      T.day.setText('DAY 3 \u2022 ' + G.time);
+      T.food.setText('FOOD ' + G.food + '/30');
+      T.hp.setText('HEALTH ' + fmt(G.health) + '%');
+      T.quest.setText('\u2605 QUEST: SEAWEED ' + G.seaweed + '/12');
+      T.next.setText('NEXT: RIDE THE CURRENT \u2192');
+      drawHotbar('gather');
     }
-    hud.o2Pct.setText(fmt(G.o2) + '%');
-    hud.o2Pct.setColor(G.o2 > 20 ? '#ffffff' : '#ff5040');
-    hud.depthTxt.setText('DEPTH ' + Math.round(G.depth) + 'm   SPEED ' + G.speed.toFixed(1) + ' m/s');
-    hud.dayTxt.setText('DAY 3 \u2022 ' + G.time);
-    hud.questTxt.setText(MODES[G.mode] ? MODES[G.mode].quest : '');
-    hud.hpTxt.setText('HEALTH ' + fmt(G.health) + '%');
-    hud.foodTxt.setText('FOOD ' + G.food + '/30   HUNGER ' + fmt(G.hunger) + '%');
-    hud.chipTxt.setText(chip);
+
     if (G.mode === 'night') {
-      hud.chipTxt.setText('SHARK ' + fmt(G.sharkDist) + 'M \u2014 GET TO SAFETY');
+      panel(g, 16, 14, 380, 170, 0x0a0f1e, 0.9, 0x3a5a7a);
+      bar(g, 40, 62, 250, 18, G.o2 / 100, 0xff3020);
+      panel(g, 560, 14, 160, 40, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 560, 60, 300, 110, 0x0a0f1e, 0.9, 0x3a5a7a);
+      panel(g, 980, 14, 284, 56, 0x0a0f1e, 0.9, 0x3a5a7a);
+      bar(g, 1080, 30, 110, 14, G.health / 100, 0x37e05a);
+      // red shark chip + warning triangle
+      panel(g, 640, 210, 170, 92, 0xc81e1e, 0.95, 0xff5040);
+      g.fillStyle(0xff3020, 1); g.fillTriangle(620, 250, 640, 220, 660, 250);
+      g.fillStyle(0xffffff, 1); g.fillRect(638, 232, 4, 12); g.fillRect(638, 247, 4, 4);
+      panel(g, 420, 466, 160, 40, 0x06283a, 0.9, 0x37e8c8);
+      T.o2pct.setText(fmt(G.o2) + '%');
+      T.o2warn.setVisible(G.o2 < 40);
+      T.day.setText('DAY 3 \u2022 ' + G.time);
+      T.depth.setText(Math.round(G.depth) + ' m');
+      T.hp.setText(fmt(G.health) + '%');
+      T.sharkChip.setText('SHARK\nNEARBY\n' + fmt(G.sharkDist) + 'M');
+      T.dist.setText('DIST: ' + fmt(G.sharkDist) + 'm');
     }
+
+    if (G.mode === 'build') {
+      panel(g, 440, 14, 400, 40, 0x06283a, 0.9, 0xffd76a);
+      panel(g, 16, 14, 300, 140, 0x06283a, 0.85, 0x2a6a86);
+      bar(g, 40, 62, 200, 20, G.o2 / 100, G.o2 > 40 ? 0x2ee6c8 : 0xffb020);
+      panel(g, 440, 64, 300, 84, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 1010, 14, 254, 40, 0x06283a, 0.85, 0x2a6a86);
+      // compass circle
+      g.fillStyle(0x0a3547, 1); g.fillCircle(1232, 96, 30);
+      g.lineStyle(2, 0x6ec6e0, 1); g.strokeCircle(1232, 96, 30);
+      g.fillStyle(0xffd76a, 1); g.fillTriangle(1232, 74, 1224, 100, 1240, 100);
+      g.fillStyle(0xff5040, 1); g.fillTriangle(1232, 118, 1224, 100, 1240, 100);
+      // build menu
+      panel(g, 24, 180, 300, 400, 0x0a3a4a, 0.92, 0x6ec6e0);
+      g.fillStyle(0xffd76a, 1); g.fillRoundedRect(34, 232, 280, 36, 8);
+      var ready = G.rock >= 6 && G.metal >= 4 && G.rope >= 2 && G.shelter < 3;
+      g.fillStyle(ready ? 0x2fae4a : 0x1a5a2a, 1); g.fillRoundedRect(44, 440, 260, 44, 8);
+      g.lineStyle(2, ready ? 0x9dffb0 : 0x3a8aa8, 1); g.strokeRoundedRect(44, 440, 260, 44, 8);
+      // shelter progress: 3 segments
+      for (var i = 0; i < 3; i++) {
+        g.fillStyle(i < G.shelter ? 0xffd76a : 0x0a1a26, 1);
+        g.fillRoundedRect(44 + i * 88, 546, 80, 14, 4);
+      }
+      T.o2pct.setText(fmt(G.o2) + '%');
+      T.depth.setText('DEPTH ' + Math.round(G.depth) + 'm');
+      T.hp.setText('HEALTH ' + fmt(G.health) + '%');
+      T.food.setText('FOOD ' + G.food + '/30');
+      T.have.setText('Have:  ROCK \u00D7' + G.rock + '   METAL \u00D7' + G.metal + '   ROPE \u00D7' + G.rope);
+      T.mats.setText((G.rock >= 6 ? '\u2713 ' : '\u25CB ') + 'ROCK \u00D7' + G.rock + '/6\n' +
+        (G.metal >= 4 ? '\u2713 ' : '\u25CB ') + 'METAL \u00D7' + G.metal + '/4\n' +
+        (G.rope >= 2 ? '\u2713 ' : '\u25CB ') + 'ROPE \u00D7' + G.rope + '/2');
+      T.buildBtn.setText(ready ? 'BUILD [E] \u2014 READY!' : (G.shelter >= 3 ? 'SHELTER COMPLETE!' : 'BUILD [E]'));
+      T.shelter.setText('SHELTER ' + G.shelter + '/3 \u2014 ' + (G.shelter >= 3 ? 'COMPLETE!' : 'WALLS DONE, ROOF NEXT'));
+      T.rockLab.setText('ROCK \u00D7' + G.rock + (G.rock >= 6 ? ' \u2713' : ''));
+      T.metalLab.setText('METAL \u00D7' + G.metal + (G.metal >= 4 ? ' \u2713' : ''));
+      T.ropeLab.setText('ROPE \u00D7' + G.rope + (G.rope >= 2 ? ' \u2713' : ''));
+      T.trapLab.setText('TRAP: ' + G.trapFish + ' FISH \u2713');
+      drawHotbar('build');
+    }
+
     if (G.mode === 'current') {
-      hud.chipTxt.setText('CURRENT 3.4 kn \u2022 ITEMS ' + G.currentGot + '/' + G.currentNeed);
+      panel(g, 16, 14, 300, 110, 0x06283a, 0.85, 0x2a6a86);
+      bar(g, 96, 26, 150, 14, G.o2 / 100, G.o2 > 40 ? 0x2ee6c8 : 0xffb020);
+      bar(g, 96, 60, 150, 14, G.health / 100, 0x37e05a);
+      panel(g, 520, 14, 240, 40, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 520, 60, 380, 76, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 1000, 14, 264, 44, 0x06283a, 0.85, 0xffd76a);
+      panel(g, 1000, 64, 264, 34, 0x06283a, 0.85, 0x2a6a86);
+      panel(g, 520, 146, 300, 36, 0x0a2a10, 0.85, 0xffb020);
+      panel(g, 330, 218, 240, 40, 0x06283a, 0.9, 0x37e8ff);
+      // mini-map bottom-left: winding canyon channel
+      panel(g, 24, 520, 200, 168, 0x06283a, 0.85, 0x2a6a86);
+      g.fillStyle(0x0e3a4a, 1); g.fillRect(32, 528, 184, 152);
+      g.lineStyle(10, 0x2a9db5, 1);
+      g.lineBetween(60, 545, 100, 585); g.lineBetween(100, 585, 80, 625); g.lineBetween(80, 625, 120, 665);
+      g.fillStyle(0x8a9a8a, 1); g.fillCircle(175, 545, 10); g.fillCircle(45, 662, 8);
+      var md2 = T.mapDot; md2.clear();
+      var mx2 = 60 + (diver.x / 1280) * 60, my2 = 545 + (diver.y / 720) * 120;
+      md2.fillStyle(0xffffff, 1); md2.fillTriangle(mx2, my2 - 7, mx2 - 6, my2 + 6, mx2 + 6, my2 + 6);
+      panel(g, 920, 640, 280, 56, 0x06283a, 0.85, 0x2a6a86);
+      bar(g, 1040, 652, 120, 12, G.hunger / 100, 0xffb020);
+      T.o2pct.setText(fmt(G.o2) + '%');
+      T.hp.setText('HEALTH ' + fmt(G.health) + '%');
+      T.depth.setText('DEPTH ' + Math.round(G.depth) + 'm');
+      T.day.setText('DAY 3 \u2022 ' + G.time);
+      T.kn.setText('CURRENT: ' + M.kn.toFixed(1) + ' knots');
+      T.speed.setText('SPEED: ' + G.speed.toFixed(1) + ' m/s');
+      T.food.setText('FOOD COLLECTED: ' + G.food + '/30');
+      T.items.setText(G.currentGot + '/3 ITEMS IN CURRENT \u2192');
+      T.hunger.setText('HUNGER ' + fmt(G.hunger) + '%');
+      T.temp.setText('TEMP: ' + M.temp + '\u00B0C');
+      drawHotbar('current');
     }
   }
 
   // ---------------- title / end screens ----------------
   function showTitle() {
     G.mode = 'title';
-    hideHUD(true);
+    showHUD(null);
     scene.add.image(640, 360, 'bg-day').setDepth(0).setDisplaySize(W, H);
     var g = scene.add.graphics().setDepth(10);
     g.fillStyle(0x03101d, 0.55); g.fillRect(0, 0, W, H);
@@ -259,14 +515,14 @@
     var t5 = scene.add.text(640, 520, 'CLICK OR PRESS ENTER TO DIVE', { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '30px', fontStyle: 'bold', color: '#ffffff', stroke: '#03263a', strokeThickness: 6 }).setOrigin(0.5);
     scene.tweens.add({ targets: t5, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 });
     titleUI.add([t1, t2, t3, t4, t5]);
-    var dv = scene.add.image(640, 640, 'diver').setDepth(15).setDisplaySize(300, 158);
+    var dv = scene.add.image(640, 640, 'diver-swim').setDepth(15).setDisplaySize(300, 107);
     scene.tweens.add({ targets: dv, y: 628, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     titleUI.add(dv);
   }
 
   function showEnd(win) {
     G.mode = win ? 'victory' : 'gameover';
-    hideHUD(true);
+    showHUD(null);
     if (buildPanel) { buildPanel.destroy(); buildPanel = null; }
     if (flashCone) { flashCone.destroy(); flashCone = null; }
     if (radar) { radar.destroy(); radar = null; }
@@ -294,6 +550,7 @@
     items.forEach(function (it) { it.sprite.destroy(); if (it.ring) it.ring.destroy(); if (it.label) it.label.destroy(); });
     items = []; arrows.forEach(function (a) { a.destroy(); }); arrows = [];
     if (diver) diver.destroy();
+    if (diverShadow) { diverShadow.destroy(); diverShadow = null; }
     if (shark) { shark.destroy(); shark = null; }
     if (safeZone) { safeZone.destroy(); safeZone = null; }
     if (escapeLine) { escapeLine.destroy(); escapeLine = null; }
@@ -304,22 +561,33 @@
     if (endUI) { endUI.destroy(); endUI = null; }
     bubblesFx.forEach(function (b) { b.destroy(); }); bubblesFx = [];
     props.forEach(function (pr) { pr.destroy(); }); props = [];
+    trapLabel = null;
+    plankton = [];
+    diverTex = ''; sharkTex = '';
   }
 
-  function addItem(key, x, y, scale, kind, label) {
-    var sp = scene.add.image(x, y, key).setDepth(5).setScale(scale || 1).setInteractive({ useHandCursor: true });
+  function addItem(key, x, y, dw, dh, kind, label) {
+    var sp = scene.add.image(x, y, key).setDepth(5).setDisplaySize(dw, dh).setInteractive({ useHandCursor: true });
     sp.on('pointerdown', function () { collect({ sprite: sp, kind: kind, active: true, x: x, y: y }); });
     var ring = null, lab = null;
-    if (kind === 'seaweed' || kind === 'currentItem') {
+    if (kind === 'seaweed' || kind === 'currentItem' || kind === 'crab') {
       ring = scene.add.image(x, y, 'ring').setDepth(4).setScale(0.55).setAlpha(0.9);
       scene.tweens.add({ targets: ring, scale: 0.62, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 });
     }
     if (label) {
-      lab = makeText(x, y - 52, label, 15, '#ffe27a', 'center').setOrigin(0.5, 0).setDepth(6);
+      lab = makeText(x, y - dh / 2 - 18, label, 15, '#ffe27a', 'center').setOrigin(0.5, 0).setDepth(6);
     }
     var it = { sprite: sp, ring: ring, label: lab, kind: kind, active: true, x: x, y: y };
     items.push(it);
     return it;
+  }
+
+  function setDiverPose(tex, dw, dh, flip) {
+    if (diverTex === tex && diver.flipX === flip) return;
+    diverTex = tex;
+    diver.setTexture(tex);
+    diver.setDisplaySize(dw, dh);
+    diver.setFlipX(flip);
   }
 
   function startGame(mode) {
@@ -332,95 +600,105 @@
     G.currentGot = 0; G.riding = false; G.safe = false; G.biteCd = 0;
     vel.x = 0; vel.y = 0;
     scene.add.image(640, 360, M.bg).setDepth(0).setDisplaySize(W, H);
-    // diver (one canonical sprite, all scenes)
-    var start = { build: [470, 420], gather: [640, 330], current: [330, 380], night: [330, 360] }[mode];
+    // diver (one canonical sprite set, all scenes; faces LEFT natively)
+    var start = { build: [600, 440], gather: [640, 330], current: [330, 380], night: [330, 360] }[mode];
     diverHome = { x: start[0], y: start[1] };
-    diver = scene.add.image(start[0], start[1], 'diver').setDepth(10).setDisplaySize(250, 131);
-    // NOTE: no y-bob tween on the diver — a tween would fight keyboard/tp movement.
+    G.depthHome = start[1]; // depth reads the kit value at the scene start position
+    diver = scene.add.image(start[0], start[1], 'diver-swim').setDepth(10).setDisplaySize(280, 100);
+    diver.setTint(M.tint);
+    diver.setFlipX(M.flip);
+    diverTex = 'diver-swim';
+    // soft contact shadow under the diver
+    diverShadow = scene.add.image(start[0], start[1] + 52, 'shadow').setDepth(4).setDisplaySize(220, 42).setAlpha(0.3);
     // ambient bubbles
     for (var i = 0; i < 10; i++) {
       var b = scene.add.image(Phaser.Math.Between(60, 1220), Phaser.Math.Between(200, 650), 'bubble')
-        .setDepth(3).setScale(Phaser.Math.FloatBetween(0.3, 0.8)).setAlpha(0.5);
+        .setDepth(3).setScale(Phaser.Math.FloatBetween(0.3, 0.8)).setAlpha(0.35);
       bubblesFx.push(b);
-      scene.tweens.add({ targets: b, y: b.y - 180, alpha: 0.1, duration: Phaser.Math.Between(4000, 8000), repeat: -1, delay: i * 400,
-        onRepeat: function (tw, t) { t.y = Phaser.Math.Between(450, 650); t.alpha = 0.5; } });
+      scene.tweens.add({ targets: b, y: b.y - 180, alpha: 0.08, duration: Phaser.Math.Between(4000, 8000), repeat: -1, delay: i * 400,
+        onRepeat: function (tw, t) { t.y = Phaser.Math.Between(450, 650); t.alpha = 0.35; } });
     }
     if (mode === 'build') setupBuild();
     if (mode === 'gather') setupGather();
     if (mode === 'current') setupCurrent();
     if (mode === 'night') setupNight();
-    hideHUD(false);
+    showHUD(mode);
     transTxt.setText(M.title).setVisible(true);
-    setTimeout(function () { transTxt.setVisible(false); }, 1800); // wall clock: hides on time even if the game loop runs slow
+    setTimeout(function () { transTxt.setVisible(false); }, 1800);
     toast(M.quest);
     drawHUD();
   }
 
   function setupBuild() {
-    // shelter (centre) + fish trap (right) — gameplay objects on the plate
-    var sh = scene.add.image(640, 470, 'shelter').setDepth(4).setDisplaySize(380, 248);
+    // shelter dome (centre) + fish trap (right) — painterly sprites on the plate
+    var sh = scene.add.image(640, 470, 'shelter').setDepth(4).setDisplaySize(430, 323);
     props.push(sh);
-    scene.tweens.add({ targets: sh, alpha: 0.92, duration: 900, yoyo: true, repeat: -1 });
-    props.push(scene.add.image(1010, 430, 'trap').setDepth(4).setDisplaySize(250, 192));
-    // materials scattered on the sand
+    var tr = scene.add.image(1010, 430, 'trap').setDepth(4).setDisplaySize(240, 217);
+    props.push(tr);
+    // labelled material piles on the sand (decorative; counts are live in the HUD)
+    var rp = scene.add.image(400, 600, 'item-rock').setDepth(4).setDisplaySize(84, 78);
+    var mp = scene.add.image(486, 640, 'item-metal').setDepth(4).setDisplaySize(96, 58);
+    var rop = scene.add.image(566, 655, 'item-rope').setDepth(4).setDisplaySize(92, 62);
+    props.push(rp, mp, rop);
+    // materials scattered on the sand (real pickups)
     var spots = [
-      ['rock', 200, 600], ['rock', 300, 630], ['rock', 880, 620], ['rock', 180, 540],
-      ['rock', 1080, 590], ['rock', 430, 610],
-      ['metal', 350, 560], ['metal', 760, 640], ['metal', 980, 560], ['metal', 520, 640],
-      ['rope', 420, 580], ['rope', 850, 580]
+      ['item-rock', 200, 600, 70, 65, 'rock'], ['item-rock', 300, 630, 70, 65, 'rock'],
+      ['item-rock', 880, 620, 70, 65, 'rock'], ['item-rock', 180, 540, 70, 65, 'rock'],
+      ['item-rock', 1080, 590, 70, 65, 'rock'], ['item-rock', 430, 610, 70, 65, 'rock'],
+      ['item-metal', 350, 560, 80, 48, 'metal'], ['item-metal', 760, 640, 80, 48, 'metal'],
+      ['item-metal', 980, 560, 80, 48, 'metal'], ['item-metal', 520, 640, 80, 48, 'metal'],
+      ['item-rope', 420, 580, 80, 54, 'rope'], ['item-rope', 850, 580, 80, 54, 'rope']
     ];
-    spots.forEach(function (s) { addItem(s[0], s[1], s[2], 0.9, s[0], s[0].toUpperCase() + ' [E]'); });
+    spots.forEach(function (s) { addItem(s[0], s[1], s[2], s[3], s[4], s[5], null); });
     refreshBuildPanel();
   }
 
   function refreshBuildPanel() {
-    if (buildPanel) { buildPanel.destroy(); buildPanel = null; }
-    if (G.mode !== 'build' || !G.buildOpen) return;
-    buildPanel = scene.add.container(0, 0).setDepth(30);
-    var g = scene.add.graphics();
-    panel(g, 24, 130, 300, 330, 0x0a3a4a, 0.92, 0x6ec6e0);
-    var t = [
-      scene.add.text(174, 146, 'BUILD MENU', { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '26px', fontStyle: 'bold', color: '#ffe27a' }).setOrigin(0.5, 0),
-      scene.add.text(44, 190, 'AIR SHELTER', { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '22px', fontStyle: 'bold', color: '#ffffff' }),
-      scene.add.text(44, 226, 'Cost:  ROCK x6   METAL x4   ROPE x2', { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '16px', color: '#cfeeff' }),
-      scene.add.text(44, 254, 'Have:  ROCK x' + G.rock + '   METAL x' + G.metal + '   ROPE x' + G.rope, { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '16px', fontStyle: 'bold', color: '#9dffb0' }),
-      scene.add.text(44, 300, 'SHELTER ' + G.shelter + '/3 \u2014 ' + (G.shelter >= 3 ? 'COMPLETE!' : 'WALLS DONE, ROOF NEXT'), { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '16px', color: '#ffe27a' }),
-      scene.add.text(44, 330, 'Creates an air pocket to restore oxygen.\nFish trap catches +1 fish every 8s.', { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '15px', color: '#cfeeff' }),
-      scene.add.text(174, 400, (G.rock >= 6 && G.metal >= 4 && G.rope >= 2 && G.shelter < 3) ? 'BUILD [E] \u2014 READY!' : 'BUILD [E]', { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '22px', fontStyle: 'bold', color: '#ffffff', backgroundColor: '#2fae4a', padding: { x: 14, y: 8 } }).setOrigin(0.5, 0)
-    ];
-    buildPanel.add([g].concat(t));
+    // build menu lives in the HUD now; just redraw it
+    if (G.mode === 'build') drawHUD();
   }
 
   function setupGather() {
     var spots = [[420, 480], [520, 560], [760, 470], [880, 560], [1010, 480], [300, 420],
                  [620, 590], [1120, 560], [180, 520], [700, 420], [940, 640], [560, 470]];
-    spots.forEach(function (s) { addItem('seaweed', s[0], s[1], 0.9, 'seaweed', '[E] COLLECT'); });
-    addItem('crab', 240, 560, 1.0, 'crab', '[E] CRAB');
-    props.push(scene.add.image(1080, 300, 'fish').setDepth(3).setScale(1.2));
-    props.push(scene.add.image(980, 260, 'fish').setDepth(3).setScale(1.0));
-    props.push(scene.add.image(1180, 340, 'fish').setDepth(3).setScale(0.9));
+    spots.forEach(function (s) { addItem('item-seaweed', s[0], s[1], 64, 87, 'seaweed', null); });
+    addItem('crab', 240, 560, 120, 115, 'crab', '[E] CRAB');
+    props.push(scene.add.image(1080, 300, 'item-fish').setDepth(3).setDisplaySize(84, 48));
+    props.push(scene.add.image(980, 260, 'item-fish').setDepth(3).setDisplaySize(70, 40));
+    props.push(scene.add.image(1180, 340, 'item-fish').setDepth(3).setDisplaySize(62, 35));
   }
 
   function setupCurrent() {
-    var spots = [[1020, 300, 'fish'], [1010, 470, 'fish'], [1080, 600, 'rope']];
-    spots.forEach(function (s) { addItem(s[2], s[0], s[1], 1.0, 'currentItem', '[E] GRAB'); });
+    var spots = [
+      ['item-fish', 1020, 300, 84, 48, 'currentItem'],
+      ['item-bread', 1010, 470, 84, 51, 'currentItem'],
+      ['item-barrel', 1080, 600, 66, 78, 'currentItem']
+    ];
+    spots.forEach(function (s) { addItem(s[0], s[1], s[2], s[3], s[4], s[5], '[E] GRAB'); });
     for (var i = 0; i < 9; i++) {
       var a = scene.add.text(Phaser.Math.Between(240, 1180), Phaser.Math.Between(180, 620), '\u2192',
         { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '54px', fontStyle: 'bold', color: '#37e8ff' })
-        .setDepth(3).setAlpha(0.75);
+        .setDepth(3).setAlpha(0.6);
       arrows.push(a);
-      scene.tweens.add({ targets: a, x: a.x + 160, alpha: 0.25, duration: Phaser.Math.Between(1800, 3000), repeat: -1,
+      scene.tweens.add({ targets: a, x: a.x + 160, alpha: 0.2, duration: Phaser.Math.Between(1800, 3000), repeat: -1,
         onRepeat: function (tw, t) { t.x = Phaser.Math.Between(240, 500); } });
     }
     toast('STRONG CURRENT \u2014 HOLD ON! Ride it \u2192');
   }
 
   function setupNight() {
-    // flashlight cone from the diver
-    flashCone = scene.add.graphics().setDepth(6);
-    // shark (blue-grey, glowing eye) — starts right, hunts the diver (faces left, toward the diver)
-    shark = scene.add.image(720, 360, 'shark').setDepth(9).setDisplaySize(420, 172);
-    shark.setFlipX(false);
+    // moon glow (soft halo over the plate's moon, like the kit)
+    var mg = scene.add.graphics().setDepth(2);
+    mg.fillStyle(0xffffff, 0.06); mg.fillCircle(415, 62, 110);
+    mg.fillStyle(0xffffff, 0.10); mg.fillCircle(415, 62, 75);
+    mg.fillStyle(0xffffff, 0.16); mg.fillCircle(415, 62, 48);
+    props.push(mg);
+    // flashlight cone from the diver (depth 11: washes OVER the shark like the kit)
+    flashCone = scene.add.graphics().setDepth(11);
+    // shark (blue-grey, glowing eye) — starts right, hunts the diver
+    shark = scene.add.image(720, 360, 'shark-open').setDepth(9).setDisplaySize(460, 230);
+    shark.setFlipX(false); // sprite faces left natively
+    sharkTex = 'shark-open';
     // safe zone (bottom-left) + dashed escape route
     safeZone = scene.add.container(0, 0).setDepth(7);
     var zg = scene.add.graphics();
@@ -430,14 +708,21 @@
     safeZone.add([zg, zt]);
     scene.tweens.add({ targets: safeZone, alpha: 0.6, duration: 600, yoyo: true, repeat: -1 });
     escapeLine = scene.add.graphics().setDepth(6);
-    // radar (bottom-right)
+    // radar (bottom-right) WITH map inside
     radar = scene.add.container(0, 0).setDepth(30);
     var rg = scene.add.graphics();
+    rg.fillStyle(0x04141f, 0.9); rg.fillCircle(1150, 610, 62);
+    // coastline blobs inside the radar
+    rg.fillStyle(0x0e3a4a, 1);
+    rg.fillTriangle(1100, 570, 1130, 560, 1120, 600);
+    rg.fillTriangle(1180, 640, 1210, 630, 1200, 665);
+    rg.lineStyle(1, 0x2a6a86, 1);
+    rg.lineBetween(1100, 570, 1130, 560); rg.lineBetween(1130, 560, 1120, 600);
+    rg.lineBetween(1180, 640, 1210, 630); rg.lineBetween(1210, 630, 1200, 665);
     rg.lineStyle(3, 0x37e8c8, 1); rg.strokeCircle(1150, 610, 62);
     rg.lineStyle(1, 0x37e8c8, 0.6); rg.strokeCircle(1150, 610, 32);
     rg.lineBetween(1150 - 62, 610, 1150 + 62, 610); rg.lineBetween(1150, 610 - 62, 1150, 610 + 62);
-    var rt = scene.add.text(1150, 596, 'YOU \u2022 SHARK', { fontFamily: 'Trebuchet MS, Verdana, sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5, 0);
-    radar.add([rg, rt]);
+    radar.add([rg]);
     radar.youDot = scene.add.circle(1150, 610, 5, 0x37e05a).setDepth(31);
     radar.sharkDot = scene.add.circle(1180, 610, 6, 0xff3020).setDepth(31);
     radar.add([radar.youDot, radar.sharkDot]);
@@ -447,6 +732,12 @@
       props.push(j);
       scene.tweens.add({ targets: j, y: p[1] - 18, duration: 2000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     });
+    // fixed plankton motes for the flashlight cone (offsets from the diver;
+    // vertical spread grows with distance so motes stay inside the beam)
+    for (var pi = 0; pi < 26; pi++) {
+      var pdx = 130 + Phaser.Math.Between(0, 380);
+      plankton.push({ dx: pdx, dy: Phaser.Math.Between(-85, 85) * pdx / 520, r: Phaser.Math.Between(1, 3) });
+    }
     sfx('alarm');
     toast('SHARK NEARBY 12M \u2014 GET TO THE SAFE ZONE!');
   }
@@ -484,7 +775,6 @@
 
   function collect(it) {
     if (!it || it.active === false) return;
-    // find the tracked entry (click path passes a fresh object)
     var entry = null;
     items.forEach(function (e) { if (e.sprite === it.sprite) entry = e; });
     if (entry) { entry.active = false; entry.sprite.destroy(); if (entry.ring) entry.ring.destroy(); if (entry.label) entry.label.destroy(); }
@@ -540,6 +830,8 @@
     var dt = Math.min(delta, 100) / 1000;
     if (G.mode === 'title' || G.mode === 'victory' || G.mode === 'gameover') return;
     G.elapsed += dt; G.playSecs += dt;
+    // animated film grain
+    if (grain) { grain.tilePositionX += 0.6; grain.tilePositionY += 0.35; }
     var left = keys.A.isDown || cursors.left.isDown;
     var right = keys.D.isDown || cursors.right.isDown;
     var up = keys.W.isDown || cursors.up.isDown;
@@ -548,25 +840,44 @@
     var sp = (fast ? 260 : 150) * dt;
     var ax = (right ? 1 : 0) - (left ? 1 : 0);
     var ay = (down ? 1 : 0) - (up ? 1 : 0);
-    // current pushes the diver (scene 3)
     if (G.mode === 'current') {
       ax += 0.9; // 3.4 kn flow to the right
       G.riding = right || fast;
     }
     vel.x += ax * sp * 3; vel.y += ay * sp * 3;
-    vel.x *= Math.pow(0.12, dt); vel.y *= Math.pow(0.12, dt); // water drag
+    vel.x *= Math.pow(0.12, dt); vel.y *= Math.pow(0.12, dt);
     diver.x = clamp(diver.x + vel.x * dt, 50, 1230);
     diver.y = clamp(diver.y + vel.y * dt, 140, 640);
     G.speed = Math.hypot(vel.x, vel.y) / 50;
     if (G.mode === 'current') G.speed += 2.2;
-    diver.setFlipX(vel.x < -20);
-    diver.setAngle(clamp(vel.y * 0.06, -14, 14));
+    // diver pose: stand inside the shelter (build), reach when near a pickup, else swim.
+    // Sprite faces LEFT natively; flip when moving right — except in the current,
+    // where the kit diver rides superman facing LEFT while the flow carries him right.
+    // Idle keeps the scene's entry facing (SS1/SS2 face right, SS4 faces left).
+    var flip;
+    if (G.mode === 'current') flip = false;
+    else if (vel.x > 20) flip = true;
+    else if (vel.x < -20) flip = false;
+    else flip = diver.flipX;
+    var near = nearestItem();
+    if (G.mode === 'build' && dist(diver.x, diver.y, 640, 470) < 260) {
+      setDiverPose('diver-stand', 110, 270, true);
+      diver.setAngle(0);
+    } else if (near) {
+      setDiverPose('diver-reach', 190, 200, flip);
+      diver.setAngle(clamp(vel.y * 0.06, -14, 14));
+    } else {
+      setDiverPose('diver-swim', 280, 100, flip);
+      diver.setAngle(clamp(vel.y * 0.06, -14, 14));
+    }
+    // contact shadow follows the diver
+    if (diverShadow) { diverShadow.x = diver.x; diverShadow.y = diver.y + 52; diverShadow.setAlpha(diverTex === 'diver-stand' ? 0.4 : 0.3); }
     // oxygen / hunger / depth
     var drain = 0.22 + (fast ? 0.45 : 0) + (G.mode === 'night' ? 0.1 : 0);
     if (G.mode === 'build' && dist(diver.x, diver.y, 640, 470) < 200 && G.shelter >= 3) drain = -0.9;
     G.o2 = clamp(G.o2 - drain * dt, 0, 100);
     G.hunger = clamp(G.hunger - 0.12 * dt, 0, 100);
-    G.depth = (G.depthBase || -18) - (diver.y - 140) / 500 * 12;
+    G.depth = (G.depthBase || -18) - (diver.y - (G.depthHome || 140)) / 500 * 12;
     if (G.o2 <= 0) { G.health = clamp(G.health - 2.5 * dt, 0, 100); if (G.health <= 0) { showEnd(false); return; } }
     if (G.hunger <= 0) G.health = clamp(G.health - 0.8 * dt, 0, 100);
     if (G.health <= 0) { showEnd(false); return; }
@@ -580,16 +891,26 @@
       var dx = diver.x - shark.x, dy = diver.y - shark.y;
       var d = Math.hypot(dx, dy) || 1;
       G.sharkDist = d / 28;
-      var spd = 165 + (G.o2 < 20 ? 25 : 0); // faster than cruising, slower than a sprint — sprinting is the escape, and it burns O2
+      var spd = 165 + (G.o2 < 20 ? 25 : 0);
       shark.x += dx / d * spd * dt; shark.y += dy / d * spd * dt * 0.7;
-      shark.setFlipX(shark.x > diver.x ? false : true); // sprite faces left natively; flip only when the diver is to its right
+      shark.setFlipX(shark.x > diver.x ? false : true);
       shark.setAngle(clamp(dy * 0.05, -10, 10));
+      // mouth opens wide when close
+      var wantTex = d < 260 ? 'shark-open' : 'shark-half';
+      if (sharkTex !== wantTex) { sharkTex = wantTex; shark.setTexture(wantTex); shark.setDisplaySize(460, 230); }
       if (flashCone) {
+        // volumetric cone in the direction the diver faces, full of plankton
+        var fx = diver.flipX ? 1 : -1;
+        var cx0 = diver.x + 100 * fx, cx1 = diver.x + 520 * fx;
         flashCone.clear();
-        flashCone.fillStyle(0xffd76a, 0.22);
-        flashCone.fillTriangle(diver.x + 110, diver.y, shark.x, shark.y - 90, shark.x, shark.y + 90);
-        flashCone.fillStyle(0xffe9a0, 0.28);
-        flashCone.fillTriangle(diver.x + 110, diver.y, diver.x + 420, diver.y - 70, diver.x + 420, diver.y + 70);
+        flashCone.fillStyle(0xffd76a, 0.20);
+        flashCone.fillTriangle(cx0, diver.y, cx1, diver.y - 95, cx1, diver.y + 95);
+        flashCone.fillStyle(0xffe9a0, 0.26);
+        flashCone.fillTriangle(cx0, diver.y, cx1 - 110 * fx, diver.y - 55, cx1 - 110 * fx, diver.y + 55);
+        flashCone.fillStyle(0xffe27a, 0.85);
+        plankton.forEach(function (pt) {
+          flashCone.fillCircle(diver.x + pt.dx * fx, diver.y + pt.dy, pt.r);
+        });
       }
       if (escapeLine) {
         escapeLine.clear();
@@ -615,16 +936,14 @@
           scene.cameras.main.shake(200, 0.012);
         }
       } else { vign.setAlpha(0); }
-      // safe zone: generous radius + the whole bottom-left corner counts
-      // (a fast swim can step over a small circle in one frame)
       if (dist(diver.x, diver.y, 150, 600) < 120 || (diver.x < 240 && diver.y > 520)) {
         G.safe = true; toast('SAFE ZONE REACHED!'); checkObjective();
       }
     }
     // low-O2 warning
     if (G.o2 < 20 && Math.floor(G.elapsed * 2) % 2 === 0) toast('OXYGEN LOW \u2014 REFILL SOON!');
-    // prompt for nearest item
-    var near = nearestItem();
+    // prompt for nearest item (top-centre in build so it clears the material piles)
+    promptTxt.setY(G.mode === 'build' ? 168 : 600);
     if (near) promptTxt.setText('[E] ' + near.kind.toUpperCase());
     else if (G.mode === 'build' && dist(diver.x, diver.y, 640, 470) < 260 && G.shelter < 3)
       promptTxt.setText(G.rock >= 6 && G.metal >= 4 && G.rope >= 2 ? '[E] BUILD THE ROOF!' : 'Need ROCK ' + G.rock + '/6  METAL ' + G.metal + '/4  ROPE ' + G.rope + '/2');

@@ -25,7 +25,7 @@ try:
         pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
         pg.goto(f"http://127.0.0.1:{PORT}/index.html?debug=1", wait_until="networkidle")
         pg.wait_for_timeout(2500)
-        pg.screenshot(path=f"{OUT}/0-title.png")
+        pg.screenshot(path=f"{OUT}/0-title.jpg", type="jpeg", quality=85)
         print("title ok, __tidebreak:", pg.evaluate("!!window.__tidebreak"))
 
         def mode(): return pg.evaluate("window.__tidebreak.state.mode")
@@ -48,7 +48,7 @@ try:
         print("build entry:", st())
         # real swim proof: hold D briefly
         pg.keyboard.down("d"); pg.wait_for_timeout(600); pg.keyboard.up("d")
-        pg.screenshot(path=f"{OUT}/1-build.png")
+        pg.screenshot(path=f"{OUT}/1-build.jpg", type="jpeg", quality=85)
         # collect all 12 materials with real E presses
         for (x, y) in [(200,600),(300,630),(880,620),(180,540),(1080,590),(430,610),
                        (350,560),(760,640),(980,560),(520,640),(420,580),(850,580)]:
@@ -64,7 +64,7 @@ try:
         print("gather entry:", st())
         pg.keyboard.down("a"); pg.wait_for_timeout(500); pg.keyboard.up("a")
         pg.keyboard.down("w"); pg.wait_for_timeout(400); pg.keyboard.up("w")
-        pg.screenshot(path=f"{OUT}/2-gather.png")
+        pg.screenshot(path=f"{OUT}/2-gather.jpg", type="jpeg", quality=85)
         for _round in range(2):
             for (x, y) in [(420,480),(520,560),(760,470),(880,560),(1010,480),(300,420),
                            (620,590),(1120,560),(180,520),(700,420),(940,640),(560,470)]:
@@ -76,7 +76,7 @@ try:
         # --- CURRENT ---
         print("current entry:", st())
         pg.keyboard.down("d"); pg.wait_for_timeout(700); pg.keyboard.up("d")
-        pg.screenshot(path=f"{OUT}/3-current.png")
+        pg.screenshot(path=f"{OUT}/3-current.jpg", type="jpeg", quality=85)
         for (x, y) in [(1020,300),(1010,470),(1080,600)]:
             collect_at(x, y)
         print("after current items:", st())
@@ -85,7 +85,7 @@ try:
         # --- NIGHT: swim to safe zone with real keys ---
         print("night entry:", st())
         pg.wait_for_timeout(600)
-        pg.screenshot(path=f"{OUT}/4-night.png")
+        pg.screenshot(path=f"{OUT}/4-night.jpg", type="jpeg", quality=85)
         # swim down-left toward safe zone (150,600) from (330,360) with real keys
         pg.keyboard.down("a"); pg.keyboard.down("s")
         reached = False
@@ -97,7 +97,7 @@ try:
         print("after escape:", st(), "reached:", reached)
         pg.wait_for_timeout(1000)
         print("final mode:", mode())
-        pg.screenshot(path=f"{OUT}/5-victory.png")
+        pg.screenshot(path=f"{OUT}/5-victory.jpg", type="jpeg", quality=85)
         b.close()
 finally:
     srv.terminate()
